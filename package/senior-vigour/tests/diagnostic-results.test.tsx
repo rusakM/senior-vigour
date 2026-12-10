@@ -154,6 +154,7 @@ describe('DiagnosticResults Screen', () => {
                 'Results sorted from highest to lowest score.'
             )
         ).toBeInTheDocument();
+        expect(screen.getByRole('contentinfo')).toBeInTheDocument();
 
         expect(dispatchSpy).toHaveBeenCalledWith({
             type: PollActionTypes.FETCH_PLAYER_POLL_START,

@@ -10,6 +10,17 @@
     min-height: 100dvh;
     background-color: colors.$almost-white;
     display: flex;
+    flex-direction: column;
+    overflow-x: hidden;
+    box-sizing: border-box;
+}
+
+.heroSection {
+    position: relative;
+    width: 100%;
+    flex: 1;
+    min-height: 440px;
+    display: flex;
     align-items: center;
     justify-content: center;
     overflow: hidden;

@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { useTranslate } from '@tolgee/react';
 
 import BackgroundShapes from '../../components/background-shapes/background-shapes';
+import Footer from '../../components/footer/footer';
 import { AccessibilityTrigger } from '../../components/accessibility-widget/accessibility-widget';
 import DiagnosticBanner from './components/diagnostic-banner/diagnostic-banner';
 import CategoryAccordion from './components/category-accordion/category-accordion';
@@ -181,6 +182,8 @@ const DiagnosticResults: FC = () => {
                     )}
                 </button>
             </main>
+
+            <Footer />
         </div>
     );
 };

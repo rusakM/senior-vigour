@@ -67,6 +67,9 @@ describe('SignIn Page Component', () => {
         // Buttons inside form
         expect(within(main).getByRole('button', { name: /^log in$/i })).toBeInTheDocument();
         expect(within(main).getByRole('button', { name: /^back$/i })).toBeInTheDocument();
+
+        // Footer
+        expect(screen.getByRole('contentinfo')).toBeInTheDocument();
     });
 
     it('navigates to landing page when Back button is clicked', () => {

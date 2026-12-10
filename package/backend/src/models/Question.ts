@@ -45,7 +45,6 @@ const QuestionSchema = new Schema<IDBQuestion>(
         questionNumber: {
             type: Number,
             required: true,
-            unique: true,
             min: 1,
         },
         subquestions: [

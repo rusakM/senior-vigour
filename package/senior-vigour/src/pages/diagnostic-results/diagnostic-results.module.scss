@@ -8,27 +8,28 @@
     width: 100%;
     display: flex;
     flex-direction: column;
-    align-items: center;
     background-color: colors.$almost-white;
     position: relative;
     overflow-x: hidden;
     box-sizing: border-box;
-    padding: 24px 16px 48px;
-
-    @media (min-width: breakpoints.$desktop) {
-        padding: 40px 24px 72px;
-    }
 }
 
 .contentContainer {
+    flex: 1;
     width: 100%;
-    max-width: 1124px;
+    max-width: 1172px;
+    margin: 0 auto;
+    padding: 24px 16px 48px;
     position: relative;
     z-index: 1;
     display: flex;
     flex-direction: column;
     align-items: center;
     box-sizing: border-box;
+
+    @media (min-width: breakpoints.$desktop) {
+        padding: 40px 24px 72px;
+    }
 }
 
 .categoriesList {

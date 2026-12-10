@@ -81,6 +81,9 @@ describe('SignUp Page Component', () => {
         // Buttons inside form
         expect(within(main).getByRole('button', { name: /^sign up$/i })).toBeInTheDocument();
         expect(within(main).getByRole('button', { name: /^back$/i })).toBeInTheDocument();
+
+        // Footer
+        expect(screen.getByRole('contentinfo')).toBeInTheDocument();
     });
 
     it('navigates to landing page when Back button is clicked', () => {
@@ -120,13 +123,19 @@ describe('SignUp Page Component', () => {
 
         const termsLink = within(main).getByRole('link', { name: /terms of use/i });
         expect(termsLink).toBeInTheDocument();
-        expect(termsLink).toHaveAttribute('href', '/cdn/assets/SeniorVigour_Terms_of_Service.pdf');
+        expect(termsLink).toHaveAttribute(
+            'href',
+            '/cdn/legal/terms-of-use/SeniorVigour_Terms_of_Use_en.pdf',
+        );
         expect(termsLink).toHaveAttribute('target', '_blank');
         expect(termsLink).toHaveAttribute('rel', 'noopener noreferrer');
 
         const privacyLink = within(main).getByRole('link', { name: /privacy policy/i });
         expect(privacyLink).toBeInTheDocument();
-        expect(privacyLink).toHaveAttribute('href', '/cdn/assets/SeniorVigour_Privacy_Policy.pdf');
+        expect(privacyLink).toHaveAttribute(
+            'href',
+            '/cdn/legal/privacy-policy/SeniorVigour_Privacy_Policy_en.pdf',
+        );
         expect(privacyLink).toHaveAttribute('target', '_blank');
         expect(privacyLink).toHaveAttribute('rel', 'noopener noreferrer');
 

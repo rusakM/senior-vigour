@@ -1,8 +1,8 @@
 export const Footer = {
-    conditionTerms: "/cdn/assets/SeniorVigour_Terms_of_Service.pdf",
+    conditionTerms: "/cdn/legal/terms-of-use/SeniorVigour_Terms_of_Use_en.pdf",
     facebook: "https://www.facebook.com/profile.php?id=61582492078947",
     linkedIn: "https://www.linkedin.com/company/110849964",
-    privacyPolicy: "/cdn/assets/SeniorVigour_Privacy_Policy.pdf",
+    privacyPolicy: "/cdn/legal/privacy-policy/SeniorVigour_Privacy_Policy_en.pdf",
     youtube: "https://www.youtube.com",
 } as const;
 
@@ -14,6 +14,10 @@ export const LandingPage = {
     selectRole: "/select-role",
     signIn: "/signin",
     signUp: "/signup",
+} as const;
+
+export const Legal = {
+    cdnLegal: "/cdn/legal",
 } as const;
 
 export const Main = {
@@ -63,6 +67,7 @@ export const User = {
 export const constantsUrls = {
     Footer,
     LandingPage,
+    Legal,
     Main,
     Materials,
     Partners,

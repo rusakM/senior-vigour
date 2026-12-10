@@ -58,6 +58,7 @@ describe('NotFound (404) Component', () => {
         const illustration = screen.getByTestId('not-found-illustration');
         expect(illustration).toBeInTheDocument();
         expect(illustration.getAttribute('src')).toContain('404_desktop');
+        expect(screen.getByRole('contentinfo')).toBeInTheDocument();
     });
 
     it('renders mobile illustration when isMobile is true', () => {

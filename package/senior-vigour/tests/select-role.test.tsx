@@ -90,6 +90,9 @@ describe('SelectRole Page Component', () => {
         // Action buttons
         expect(within(main).getByRole('button', { name: /^confirm$/i })).toBeInTheDocument();
         expect(within(main).getByRole('button', { name: /^back$/i })).toBeInTheDocument();
+
+        // Footer
+        expect(screen.getByRole('contentinfo')).toBeInTheDocument();
     });
 
     it('navigates to landing page when Back button is clicked', () => {

@@ -1,7 +1,17 @@
-import type { FC } from 'react';
+import { lazy, Suspense, type FC, type MouseEvent, useState } from 'react';
 import { useTranslate } from '@tolgee/react';
 import { constantsUrls } from '../../helpers/constants';
+import { useCurrentLanguage } from '../../translations/useCurrentLanguage';
+import { getLegalDocumentInfo } from '../../helpers/legalDocuments.functions';
+import {
+    LegalDocumentTypeEnum,
+    type LegalDocumentType,
+} from '../../types/rodo.contract';
 import styles from './footer.module.scss';
+
+const LegalDocumentModal = lazy(
+    () => import('../legal-document-modal/legal-document-modal'),
+);
 
 import EuLogo from '../../assets/icons/eu.svg';
 import CcIcon from '../../assets/icons/cc.svg';
@@ -15,9 +25,31 @@ export interface FooterProps {
 
 const Footer: FC<FooterProps> = ({ additionalClasses }) => {
     const { t } = useTranslate();
+    const currentLanguage = useCurrentLanguage();
+    const [activeModalDocType, setActiveModalDocType] =
+        useState<LegalDocumentType | null>(null);
+
+    const privacyInfo = getLegalDocumentInfo(
+        LegalDocumentTypeEnum.PRIVACY_POLICY,
+        currentLanguage,
+    );
+    const termsInfo = getLegalDocumentInfo(
+        LegalDocumentTypeEnum.TERMS_OF_USE,
+        currentLanguage,
+    );
 
     const handleRedirect = (url: string) => {
         window.open(url, '_blank', 'noopener,noreferrer');
+    };
+
+    const handleLegalLinkClick = (
+        e: MouseEvent<HTMLAnchorElement>,
+        docType: LegalDocumentType,
+    ) => {
+        if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
+            e.preventDefault();
+            setActiveModalDocType(docType);
+        }
     };
 
     const combinedClassName = [styles.footer, additionalClasses || ''].filter(Boolean).join(' ');
@@ -78,18 +110,26 @@ const Footer: FC<FooterProps> = ({ additionalClasses }) => {
                 <div className={styles.bottomSection}>
                     <div className={styles.legalLinks}>
                         <a
-                            href={constantsUrls.Footer.privacyPolicy}
+                            href={privacyInfo.fileUrl}
                             target="_blank"
                             rel="noopener noreferrer"
                             className={styles.legalLink}
+                            data-a11y-link="true"
+                            onClick={(e) =>
+                                handleLegalLinkClick(e, LegalDocumentTypeEnum.PRIVACY_POLICY)
+                            }
                         >
                             {t('footer.privacyPolicy', 'Privacy Policy')}
                         </a>
                         <a
-                            href={constantsUrls.Footer.conditionTerms}
+                            href={termsInfo.fileUrl}
                             target="_blank"
                             rel="noopener noreferrer"
                             className={styles.legalLink}
+                            data-a11y-link="true"
+                            onClick={(e) =>
+                                handleLegalLinkClick(e, LegalDocumentTypeEnum.TERMS_OF_USE)
+                            }
                         >
                             {t('footer.termsOfUse', 'Terms of Use')}
                         </a>
@@ -103,6 +143,17 @@ const Footer: FC<FooterProps> = ({ additionalClasses }) => {
                     </p>
                 </div>
             </div>
+
+            {activeModalDocType !== null && (
+                <Suspense fallback={null}>
+                    <LegalDocumentModal
+                        isOpen={true}
+                        documentType={activeModalDocType}
+                        locale={currentLanguage}
+                        onClose={() => setActiveModalDocType(null)}
+                    />
+                </Suspense>
+            )}
         </footer>
     );
 };

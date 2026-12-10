@@ -77,6 +77,9 @@ describe('FillRegisterData Page Component', () => {
         // Action buttons
         expect(within(main).getByRole('button', { name: /^confirm$/i })).toBeInTheDocument();
         expect(within(main).getByRole('button', { name: /^back$/i })).toBeInTheDocument();
+
+        // Footer
+        expect(screen.getByRole('contentinfo')).toBeInTheDocument();
     });
 
     it('redirects to landing page if currentUser profile is already complete', () => {

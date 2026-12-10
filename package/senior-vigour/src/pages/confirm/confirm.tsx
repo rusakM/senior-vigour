@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { useTranslate } from '@tolgee/react';
 
 import Header from '../../components/header/header';
+import Footer from '../../components/footer/footer';
 import BackgroundShapes from '../../components/background-shapes/background-shapes';
 import PrimaryButton from '../../components/primary-button/primary-button';
 import TextInput from '../../components/text-input/text-input';
@@ -211,6 +212,8 @@ const Confirm: FC<ConfirmProps> = ({
                     </div>
                 </form>
             </main>
+
+            <Footer />
         </div>
     );
 };

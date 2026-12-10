@@ -1,0 +1,382 @@
+@use "../../styles/breakpoints.scss";
+@use "../../styles/colors.scss";
+@use "../../styles/fonts.scss";
+@use "../../styles/mixins.scss";
+
+.overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 1100;
+    background: rgba(0, 0, 0, 0.55);
+    backdrop-filter: blur(2px);
+    display: flex;
+    align-items: stretch;
+    justify-content: center;
+    padding: 0;
+    box-sizing: border-box;
+
+    @media (min-width: breakpoints.$desktop) {
+        align-items: center;
+        padding: 20px;
+    }
+}
+
+.modal {
+    width: 100%;
+    height: 100%;
+    max-height: 100dvh;
+    background-color: colors.$almost-white;
+    color: colors.$almost-black;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    box-sizing: border-box;
+    border-radius: 0;
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.28);
+
+    &:focus {
+        outline: none;
+    }
+
+    @media (min-width: breakpoints.$desktop) {
+        width: min(960px, 94vw);
+        height: min(90dvh, 900px);
+        border-radius: 16px;
+        border: 1px solid colors.$grey2;
+    }
+}
+
+.header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px 16px;
+    background-color: colors.$white;
+    border-bottom: 1px solid colors.$grey2;
+    flex-shrink: 0;
+
+    @media (min-width: breakpoints.$desktop) {
+        padding: 18px 24px;
+        gap: 16px;
+    }
+}
+
+.headerText {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+}
+
+.title {
+    margin: 0;
+    font-family: fonts.$merriweather, serif;
+    font-size: mixins.fs(20px);
+    line-height: 1.3;
+    font-weight: 400;
+    color: colors.$violet;
+    word-break: break-word;
+
+    @media (min-width: breakpoints.$desktop) {
+        font-size: mixins.fs(24px);
+    }
+}
+
+.closeBtn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 8px;
+    border-radius: 999px;
+    border: 1.5px solid colors.$grey2;
+    background-color: colors.$white;
+    color: colors.$almost-black;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+
+    img {
+        width: 18px;
+        height: 18px;
+        display: block;
+    }
+
+    &:hover {
+        background-color: colors.$grey4;
+        border-color: colors.$violet;
+    }
+
+    &:focus-visible {
+        outline: 2px solid colors.$violet;
+        outline-offset: 2px;
+    }
+}
+
+.fallbackBanner {
+    margin: 10px 16px 0;
+    padding: 10px 14px;
+    border-radius: 8px;
+    background-color: colors.$grey5;
+    border: 1.5px solid colors.$violet;
+    border-left-width: 5px;
+    color: colors.$almost-black;
+    font-family: fonts.$source-sans-3, sans-serif;
+    font-size: mixins.fs(14px);
+    line-height: 1.45;
+    font-weight: 600;
+    flex-shrink: 0;
+
+    @media (min-width: breakpoints.$desktop) {
+        margin: 12px 24px 0;
+        padding: 12px 16px;
+        font-size: mixins.fs(15px);
+    }
+}
+
+.toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 12px;
+    padding: 10px 16px;
+    background-color: colors.$white;
+    border-bottom: 1px solid colors.$grey2;
+    flex-shrink: 0;
+
+    @media (min-width: breakpoints.$desktop) {
+        padding: 10px 24px;
+        gap: 12px 16px;
+    }
+}
+
+.toolbarGroup {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+.iconBtn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 38px;
+    min-height: 38px;
+    padding: 6px;
+    border-radius: 8px;
+    border: 1px solid colors.$grey2;
+    background-color: colors.$almost-white;
+    color: colors.$almost-black;
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+
+    img {
+        width: 16px;
+        height: 16px;
+        display: block;
+    }
+
+    &:hover:not(:disabled) {
+        background-color: colors.$grey4;
+        border-color: colors.$violet;
+    }
+
+    &:disabled {
+        opacity: 0.4;
+        cursor: not-allowed;
+    }
+
+    &:focus-visible {
+        outline: 2px solid colors.$violet;
+        outline-offset: 2px;
+    }
+}
+
+.indicatorText,
+.zoomResetBtn {
+    font-family: fonts.$source-sans-3, sans-serif;
+    font-size: mixins.fs(14px);
+    font-weight: 600;
+    color: colors.$almost-black;
+    min-width: 52px;
+    text-align: center;
+}
+
+.zoomResetBtn {
+    min-height: 38px;
+    padding: 4px 10px;
+    border-radius: 8px;
+    border: 1px solid colors.$grey2;
+    background-color: colors.$almost-white;
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+
+    &:hover:not(:disabled) {
+        background-color: colors.$grey4;
+    }
+
+    &:disabled {
+        cursor: default;
+    }
+
+    &:focus-visible {
+        outline: 2px solid colors.$violet;
+        outline-offset: 2px;
+    }
+}
+
+.actionsGroup {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px 12px;
+    margin-left: auto;
+}
+
+.downloadBtn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 40px;
+    padding: 8px 14px;
+    border-radius: 999px;
+    border: none;
+    background-color: colors.$violet;
+    color: colors.$white-text;
+    font-family: fonts.$source-sans-3, sans-serif;
+    font-size: mixins.fs(14px);
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.15s ease, opacity 0.15s ease;
+
+    img {
+        width: 16px;
+        height: 16px;
+        filter: brightness(0) invert(1);
+    }
+
+    &:hover {
+        background-color: colors.$violet-dark;
+    }
+
+    &:focus-visible {
+        outline: 2px solid colors.$violet;
+        outline-offset: 2px;
+    }
+}
+
+.openTabLink {
+    display: inline-flex;
+    align-items: center;
+    min-height: 38px;
+    padding: 6px 10px;
+    font-family: fonts.$source-sans-3, sans-serif;
+    font-size: mixins.fs(14px);
+    font-weight: 600;
+    color: colors.$dark-blue;
+    text-decoration: underline;
+    border-radius: 6px;
+
+    &:hover {
+        opacity: 0.85;
+    }
+
+    &:focus-visible {
+        outline: 2px solid colors.$violet;
+        outline-offset: 2px;
+    }
+}
+
+.viewer {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    background-color: colors.$grey4;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    box-sizing: border-box;
+
+    @media (min-width: breakpoints.$desktop) {
+        padding: 24px;
+    }
+}
+
+.loadingNotice {
+    width: 100%;
+    text-align: center;
+    font-family: fonts.$source-sans-3, sans-serif;
+    font-size: mixins.fs(15px);
+    color: colors.$almost-black;
+    margin: 0 0 12px;
+}
+
+.documentContainer {
+    width: fit-content;
+    margin: 0 auto;
+}
+
+.pageWrapper {
+    background-color: colors.$white;
+    box-shadow: 0 4px 18px rgba(0, 0, 0, 0.12);
+    border-radius: 4px;
+    overflow: hidden;
+    margin: 0 auto;
+}
+
+.errorBox {
+    width: 100%;
+    max-width: 520px;
+    margin: 24px auto;
+    padding: 20px;
+    border-radius: 12px;
+    background-color: colors.$white;
+    border: 1.5px solid colors.$red;
+    color: colors.$almost-black;
+    font-family: fonts.$source-sans-3, sans-serif;
+    font-size: mixins.fs(16px);
+    line-height: 1.5;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+    box-sizing: border-box;
+}
+
+.errorText {
+    margin: 0;
+    color: colors.$red;
+    font-weight: 600;
+}
+
+.errorLinks {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 12px;
+}
+
+.errorDownloadLink {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding: 10px 18px;
+    border-radius: 999px;
+    background-color: colors.$violet;
+    color: colors.$white-text;
+    text-decoration: none;
+    font-weight: 600;
+    font-size: mixins.fs(15px);
+
+    &:hover {
+        background-color: colors.$violet-dark;
+    }
+}

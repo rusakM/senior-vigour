@@ -4,6 +4,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { useTranslate } from '@tolgee/react';
 
 import Header from '../../components/header/header';
+import Footer from '../../components/footer/footer';
 import BackgroundShapes from '../../components/background-shapes/background-shapes';
 import PrimaryButton from '../../components/primary-button/primary-button';
 import { constantsUrls } from '../../helpers/constants';
@@ -196,6 +197,8 @@ const SelectRole: FC<SelectRoleProps> = ({
                     </div>
                 </form>
             </main>
+
+            <Footer />
         </div>
     );
 };
