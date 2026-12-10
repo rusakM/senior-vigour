@@ -82,7 +82,17 @@ describe('userReducer', () => {
     });
 
     it('should handle SIGN_UP_START', () => {
-        const action = signUpStart({ email: 'new@example.com' });
+        const action = signUpStart({
+            email: 'new@example.com',
+            firstName: 'Jan',
+            lastName: 'Kowalski',
+            countryCode: 'PL',
+            role: UserRoleEnum.SENIOR,
+            legalAcceptance: {
+                accepted: true,
+                documentLocale: 'en',
+            },
+        });
         const result = userReducer(initialState, action);
 
         expect(result).toEqual({

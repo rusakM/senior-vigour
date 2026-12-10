@@ -2,6 +2,7 @@ import Joi from 'joi';
 import { Schema, Document, model } from 'mongoose';
 
 import { Helper } from '../shared/defs';
+import { RegisterLegalAcceptancePayload } from '../shared/rodo.contract';
 import { SchemasGlobal } from './';
 import { ConstantsCountries, ConstantsGlobal } from '../core/constants';
 
@@ -24,6 +25,8 @@ export interface IAccountBasic {
     latestUserAgentData?: string;
     role?: ConstantsGlobal.Account.ROLES_ENUM;
     rodoAgreement?: boolean;
+    rodoAgreementAcceptedAt?: string;
+    rodoAgreementLocale?: string;
     userInterfaceLanguage?: ConstantsGlobal.App.USER_INTERFACE_LANGUAGES;
     verificationCodes?: IVerificationCodes[];
 }
@@ -42,7 +45,43 @@ export interface SecuredAccount {
     lastName: IAccount['lastName'];
     role: IAccount['role'];
     rodoAgreement: IAccount['rodoAgreement'];
+    rodoAgreementAcceptedAt?: IAccount['rodoAgreementAcceptedAt'];
+    rodoAgreementLocale?: IAccount['rodoAgreementLocale'];
     userInterfaceLanguage: IAccount['userInterfaceLanguage'];
+}
+
+export interface RegisterAccountInput {
+    email: string;
+    firstName: string;
+    lastName: string;
+    countryCode: string;
+    role?: ConstantsGlobal.Account.ROLES_ENUM;
+    userInterfaceLanguage?: ConstantsGlobal.App.USER_INTERFACE_LANGUAGES;
+    legalAcceptance?: RegisterLegalAcceptancePayload;
+}
+
+export interface LoginAccountInput {
+    email: string;
+    userInterfaceLanguage?: string | null;
+}
+
+export interface ConfirmAccountInput {
+    email: string;
+    verificationCode: string;
+}
+
+export interface UpdateAccountInput {
+    firstName?: string;
+    lastName?: string;
+    countryCode?: string;
+    userInterfaceLanguage?: ConstantsGlobal.App.USER_INTERFACE_LANGUAGES;
+    email?: string;
+    isEnabled?: boolean;
+}
+
+export interface VerificationRequiredResponse {
+    message: string;
+    verificationCode?: string;
 }
 
 export const accountValidators = {
@@ -118,6 +157,12 @@ const AccountSchema = new Schema<IDBAccount>(
             type: Boolean,
             default: false,
             validate: (val) => SchemasGlobal.Validators.schemaValidator(accountValidators.rodoAgreement, val),
+        },
+        rodoAgreementAcceptedAt: {
+            type: String,
+        },
+        rodoAgreementLocale: {
+            type: String,
         },
         role: {
             type: String,

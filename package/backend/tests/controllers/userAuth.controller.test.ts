@@ -1,10 +1,25 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { Request, Response } from 'express';
 import { register, login, confirm, refreshToken, getCurrentUser, updateAccount } from '../../src/controllers/userAuth.controller';
-import { validateLogin as validateLoginMiddleware, validateRegister as validateRegisterMiddleware } from '../../src/middlewares/validators/userAuth';
+import {
+    validateLogin as validateLoginMiddleware,
+    validateRegister as validateRegisterMiddleware,
+    editAccount as editAccountMiddleware,
+} from '../../src/middlewares/validators/userAuth';
 import { accountService, mailService } from '../../src/services';
 import { ConstantsGlobal } from '../../src/core/constants';
 import { ApiError } from '../../src/core/errorAdapter';
+import { RegisterLegalAcceptancePayload } from '../../src/shared/rodo.contract';
+
+function createValidLegalAcceptance(
+    overrides: Partial<RegisterLegalAcceptancePayload> = {}
+): RegisterLegalAcceptancePayload {
+    return {
+        accepted: true,
+        documentLocale: 'pl',
+        ...overrides,
+    };
+}
 
 function createMockReqRes(reqOptions: Partial<Request> = {}) {
     const req = {
@@ -29,14 +44,26 @@ describe('userAuth.controller', () => {
     });
 
     describe('register', () => {
-        it('should automatically log in existing confirmed user without throwing USER_EMAIL_EXIST', async () => {
+        it('should automatically log in existing confirmed user without overwriting profile/role', async () => {
+            const legalAcceptance = createValidLegalAcceptance();
             const { req, res } = createMockReqRes({
-                body: { email: 'existing@example.com' },
+                body: {
+                    email: 'existing@example.com',
+                    firstName: 'AttemptedOverwrite',
+                    lastName: 'Hacker',
+                    countryCode: 'DE',
+                    role: ConstantsGlobal.Account.ROLES_ENUM.MENTOR,
+                    legalAcceptance,
+                },
             });
 
             const existingUser = {
                 _id: 'user123',
                 email: 'existing@example.com',
+                firstName: 'Jan',
+                lastName: 'Kowalski',
+                countryCode: 'PL',
+                role: ConstantsGlobal.Account.ROLES_ENUM.SENIOR,
                 confirmed: true,
                 userInterfaceLanguage: ConstantsGlobal.App.USER_INTERFACE_LANGUAGES.pl,
                 verificationCodes: [],
@@ -51,12 +78,9 @@ describe('userAuth.controller', () => {
             await register(req, res);
 
             expect(createSpy).not.toHaveBeenCalled();
-            expect(updateSpy).toHaveBeenCalledWith(
-                'user123',
-                expect.objectContaining({
-                    verificationCodes: expect.arrayContaining([expect.objectContaining({ value: '987654' })]),
-                })
-            );
+            expect(updateSpy).toHaveBeenCalledWith('user123', {
+                verificationCodes: expect.arrayContaining([expect.objectContaining({ value: '987654' })]),
+            });
             expect(sendVerificationCodeSpy).toHaveBeenCalledWith('987654', ConstantsGlobal.App.USER_INTERFACE_LANGUAGES.pl, false);
             expect(res.status).toHaveBeenCalledWith(200);
             expect(res.json).toHaveBeenCalledWith(
@@ -66,9 +90,16 @@ describe('userAuth.controller', () => {
             );
         });
 
-        it('should create new user when email does not exist and return 200', async () => {
+        it('should create new Senior user by default with flat rodoAgreement fields', async () => {
+            const legalAcceptance = createValidLegalAcceptance();
             const { req, res } = createMockReqRes({
-                body: { email: 'new@example.com', firstName: 'Jan' },
+                body: {
+                    email: 'NEW@Example.com',
+                    firstName: 'Jan',
+                    lastName: 'Kowalski',
+                    countryCode: 'PL',
+                    legalAcceptance,
+                },
                 headers: { 'user-agent': 'Vitest-Agent' },
             });
 
@@ -78,6 +109,7 @@ describe('userAuth.controller', () => {
                 _id: 'newuser1',
                 email: 'new@example.com',
                 confirmed: false,
+                role: ConstantsGlobal.Account.ROLES_ENUM.SENIOR,
             } as unknown as accountService.Model.IAccount);
 
             await register(req, res);
@@ -85,6 +117,15 @@ describe('userAuth.controller', () => {
             expect(createSpy).toHaveBeenCalledWith(
                 expect.objectContaining({
                     email: 'new@example.com',
+                    firstName: 'Jan',
+                    lastName: 'Kowalski',
+                    countryCode: 'PL',
+                    role: ConstantsGlobal.Account.ROLES_ENUM.SENIOR,
+                    confirmed: false,
+                    isEnabled: true,
+                    rodoAgreement: true,
+                    rodoAgreementAcceptedAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/),
+                    rodoAgreementLocale: 'pl',
                     latestUserAgentData: 'Vitest-Agent',
                 })
             );
@@ -96,9 +137,52 @@ describe('userAuth.controller', () => {
             );
         });
 
-        it('should update verification codes if user exists but is not confirmed', async () => {
+        it('should create new MENTOR user when MENTOR role is explicitly selected', async () => {
+            const legalAcceptance = createValidLegalAcceptance({ documentLocale: 'en' });
             const { req, res } = createMockReqRes({
-                body: { email: 'unconfirmed@example.com' },
+                body: {
+                    email: 'mentor@example.com',
+                    firstName: 'Anna',
+                    lastName: 'Nowak',
+                    countryCode: 'IT',
+                    role: ConstantsGlobal.Account.ROLES_ENUM.MENTOR,
+                    legalAcceptance,
+                },
+                headers: { 'user-agent': 'Vitest-Agent' },
+            });
+
+            vi.spyOn(accountService.DB, 'findByEmail').mockResolvedValue(null);
+            vi.spyOn(accountService.helpers, 'generateVerificationCode').mockReturnValue('123456');
+            const createSpy = vi.spyOn(accountService.DB, 'create').mockResolvedValue({
+                _id: 'mentor1',
+                email: 'mentor@example.com',
+                confirmed: false,
+                role: ConstantsGlobal.Account.ROLES_ENUM.MENTOR,
+            } as unknown as accountService.Model.IAccount);
+
+            await register(req, res);
+
+            expect(createSpy).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    role: ConstantsGlobal.Account.ROLES_ENUM.MENTOR,
+                    confirmed: false,
+                    isEnabled: true,
+                    rodoAgreement: true,
+                    rodoAgreementLocale: 'en',
+                })
+            );
+            expect(res.status).toHaveBeenCalledWith(200);
+        });
+
+        it('should update verification codes and send login email if user exists and is not confirmed', async () => {
+            const { req, res } = createMockReqRes({
+                body: {
+                    email: 'unconfirmed@example.com',
+                    firstName: 'Jan',
+                    lastName: 'Kowalski',
+                    countryCode: 'PL',
+                    legalAcceptance: createValidLegalAcceptance(),
+                },
                 headers: {},
             });
 
@@ -106,27 +190,33 @@ describe('userAuth.controller', () => {
                 _id: 'user123',
                 email: 'unconfirmed@example.com',
                 confirmed: false,
+                userInterfaceLanguage: ConstantsGlobal.App.USER_INTERFACE_LANGUAGES.en,
                 verificationCodes: [],
             } as unknown as accountService.Model.IAccount;
 
             vi.spyOn(accountService.DB, 'findByEmail').mockResolvedValue(unconfirmedUser);
             vi.spyOn(accountService.helpers, 'generateVerificationCode').mockReturnValue('654321');
             const updateSpy = vi.spyOn(accountService.DB, 'update').mockResolvedValue(unconfirmedUser);
+            const sendVerificationCodeSpy = vi.spyOn(mailService.Email.prototype, 'sendVerificationCode').mockImplementation(() => Promise.resolve());
 
             await register(req, res);
 
-            expect(updateSpy).toHaveBeenCalledWith(
-                'user123',
-                expect.objectContaining({
-                    verificationCodes: expect.arrayContaining([expect.objectContaining({ value: '654321' })]),
-                })
-            );
+            expect(updateSpy).toHaveBeenCalledWith('user123', {
+                verificationCodes: expect.arrayContaining([expect.objectContaining({ value: '654321' })]),
+            });
+            expect(sendVerificationCodeSpy).toHaveBeenCalledWith('654321', ConstantsGlobal.App.USER_INTERFACE_LANGUAGES.en, false);
             expect(res.status).toHaveBeenCalledWith(200);
         });
 
-        it('should call sendVerificationCode with register flag set to true', async () => {
+        it('should call sendVerificationCode with register flag set to true for new account', async () => {
             const { req, res } = createMockReqRes({
-                body: { email: 'new@example.com', firstName: 'Jan' },
+                body: {
+                    email: 'new@example.com',
+                    firstName: 'Jan',
+                    lastName: 'Kowalski',
+                    countryCode: 'PL',
+                    legalAcceptance: createValidLegalAcceptance(),
+                },
                 headers: { 'user-agent': 'Vitest-Agent' },
             });
 
@@ -148,7 +238,14 @@ describe('userAuth.controller', () => {
 
         it('should resolve and save userInterfaceLanguage from req.body on registration', async () => {
             const { req, res } = createMockReqRes({
-                body: { email: 'new@example.com', firstName: 'Jan', userInterfaceLanguage: 'it' },
+                body: {
+                    email: 'new@example.com',
+                    firstName: 'Jan',
+                    lastName: 'Kowalski',
+                    countryCode: 'IT',
+                    userInterfaceLanguage: 'it',
+                    legalAcceptance: createValidLegalAcceptance({ documentLocale: 'it' }),
+                },
                 headers: { 'user-agent': 'Vitest-Agent' },
             });
 
@@ -493,6 +590,51 @@ describe('userAuth.controller', () => {
                 })
             );
         });
+
+        it('should ignore unauthorized privilege escalation and internal fields from req.body', async () => {
+            const { req, res } = createMockReqRes({
+                params: { userId: 'user123' } as unknown as Record<string, string>,
+                body: {
+                    firstName: 'Anna',
+                    role: ConstantsGlobal.Account.ROLES_ENUM.MENTOR,
+                    confirmed: true,
+                    isEnabled: true,
+                    rodoAgreement: false,
+                    rodoAgreementAcceptedAt: '2099-01-01T00:00:00.000Z',
+                    rodoAgreementLocale: 'en',
+                    cookiesAgreement: false,
+                    verificationCodes: [{ value: '000000' }],
+                    failedLoginAttempts: 0,
+                    lastSeenAt: '2099-01-01T00:00:00.000Z',
+                },
+            });
+
+            const user = {
+                _id: 'user123',
+                email: 'user@example.com',
+                firstName: 'Jan',
+                role: ConstantsGlobal.Account.ROLES_ENUM.SENIOR,
+                confirmed: true,
+                isEnabled: true,
+            } as unknown as accountService.Model.IAccount;
+
+            const updateSpy = vi.spyOn(accountService.DB, 'update').mockResolvedValue({ ...user, firstName: 'Anna' });
+            vi.spyOn(accountService.DB.Find, 'byId').mockResolvedValue(user);
+
+            await updateAccount(req, res);
+
+            expect(updateSpy).toHaveBeenCalledWith('user123', {
+                firstName: 'Anna',
+            });
+            const updatePayload = updateSpy.mock.calls[0][1] as unknown as Record<string, unknown>;
+            expect(updatePayload.role).toBeUndefined();
+            expect(updatePayload.confirmed).toBeUndefined();
+            expect(updatePayload.isEnabled).toBeUndefined();
+            expect(updatePayload.rodoAgreement).toBeUndefined();
+            expect(updatePayload.rodoAgreementAcceptedAt).toBeUndefined();
+            expect(updatePayload.rodoAgreementLocale).toBeUndefined();
+            expect(updatePayload.verificationCodes).toBeUndefined();
+        });
     });
 
     describe('validators (userAuth middleware)', () => {
@@ -512,13 +654,186 @@ describe('userAuth.controller', () => {
             expect(next2).toHaveBeenCalled();
         });
 
-        it('validateRegister should accept unsupported language without throwing validation error', () => {
+        it('validateRegister should accept valid registration with unsupported language and default role to SENIOR', () => {
             const next = vi.fn();
             const { req, res } = createMockReqRes({
-                body: { email: 'test@example.com', userInterfaceLanguage: 'de' },
+                body: {
+                    email: 'test@example.com',
+                    firstName: 'Jan',
+                    lastName: 'Kowalski',
+                    countryCode: 'PL',
+                    userInterfaceLanguage: 'de',
+                    legalAcceptance: createValidLegalAcceptance(),
+                },
             });
             validateRegisterMiddleware(req, res, next);
             expect(next).toHaveBeenCalled();
+            expect(req.body.role).toBe(ConstantsGlobal.Account.ROLES_ENUM.SENIOR);
+        });
+
+        it('validateRegister should accept MENTOR role with valid legalAcceptance', () => {
+            const next = vi.fn();
+            const { req, res } = createMockReqRes({
+                body: {
+                    email: 'mentor@example.com',
+                    firstName: 'Anna',
+                    lastName: 'Nowak',
+                    countryCode: 'IT',
+                    role: ConstantsGlobal.Account.ROLES_ENUM.MENTOR,
+                    legalAcceptance: createValidLegalAcceptance({ documentLocale: 'it' }),
+                },
+            });
+            validateRegisterMiddleware(req, res, next);
+            expect(next).toHaveBeenCalled();
+            expect(req.body.role).toBe(ConstantsGlobal.Account.ROLES_ENUM.MENTOR);
+        });
+
+        it('validateRegister should reject registration without legalAcceptance', () => {
+            const next = vi.fn();
+            const { req, res } = createMockReqRes({
+                body: {
+                    email: 'test@example.com',
+                    firstName: 'Jan',
+                    lastName: 'Kowalski',
+                    countryCode: 'PL',
+                },
+            });
+            expect(() => validateRegisterMiddleware(req, res, next)).toThrowError(ApiError);
+            expect(next).not.toHaveBeenCalled();
+        });
+
+        it('validateRegister should reject registration when legalAcceptance.accepted is false', () => {
+            const next = vi.fn();
+            const { req, res } = createMockReqRes({
+                body: {
+                    email: 'test@example.com',
+                    firstName: 'Jan',
+                    lastName: 'Kowalski',
+                    countryCode: 'PL',
+                    legalAcceptance: createValidLegalAcceptance({ accepted: false }),
+                },
+            });
+            expect(() => validateRegisterMiddleware(req, res, next)).toThrowError(ApiError);
+            expect(next).not.toHaveBeenCalled();
+        });
+
+        it('validateRegister should reject extra/unknown fields inside legalAcceptance or missing documentLocale', () => {
+            const next = vi.fn();
+            const { req, res } = createMockReqRes({
+                body: {
+                    email: 'test@example.com',
+                    firstName: 'Jan',
+                    lastName: 'Kowalski',
+                    countryCode: 'PL',
+                    legalAcceptance: { accepted: true, documentLocale: 'pl', termsVersion: '1.0' },
+                },
+            });
+            expect(() => validateRegisterMiddleware(req, res, next)).toThrowError(ApiError);
+
+            const { req: req2, res: res2 } = createMockReqRes({
+                body: {
+                    email: 'test@example.com',
+                    firstName: 'Jan',
+                    lastName: 'Kowalski',
+                    countryCode: 'PL',
+                    legalAcceptance: { accepted: true, documentLocale: 'x' },
+                },
+            });
+            expect(() => validateRegisterMiddleware(req2, res2, next)).toThrowError(ApiError);
+            expect(next).not.toHaveBeenCalled();
+        });
+
+        it('validateRegister should reject registration without firstName, lastName, or non-empty countryCode', () => {
+            const next = vi.fn();
+            const validBase = {
+                email: 'test@example.com',
+                firstName: 'Jan',
+                lastName: 'Kowalski',
+                countryCode: 'PL',
+                legalAcceptance: createValidLegalAcceptance(),
+            };
+
+            for (const invalidPatch of [
+                { firstName: '' },
+                { firstName: '   ' },
+                { firstName: undefined },
+                { lastName: '' },
+                { lastName: undefined },
+                { countryCode: '' },
+                { countryCode: undefined },
+            ]) {
+                const { req, res } = createMockReqRes({
+                    body: { ...validBase, ...invalidPatch },
+                });
+                expect(() => validateRegisterMiddleware(req, res, next)).toThrowError(ApiError);
+            }
+            expect(next).not.toHaveBeenCalled();
+        });
+
+        it('validateRegister should reject injected security/internal fields like confirmed: true', () => {
+            const next = vi.fn();
+            const validBase = {
+                email: 'test@example.com',
+                firstName: 'Jan',
+                lastName: 'Kowalski',
+                countryCode: 'PL',
+                legalAcceptance: createValidLegalAcceptance(),
+            };
+
+            for (const forbiddenPatch of [
+                { confirmed: true },
+                { isEnabled: false },
+                { failedLoginAttempts: 0 },
+                { verificationCodes: [] },
+                { rodoAgreement: true },
+                { cookiesAgreement: true },
+                { role: 'ADMIN' },
+            ]) {
+                const { req, res } = createMockReqRes({
+                    body: { ...validBase, ...forbiddenPatch },
+                });
+                expect(() => validateRegisterMiddleware(req, res, next)).toThrowError(ApiError);
+            }
+            expect(next).not.toHaveBeenCalled();
+        });
+
+        it('editAccount should allow whitelisted profile fields and deactivation without injecting countryCode default', () => {
+            const next = vi.fn();
+            const { req, res } = createMockReqRes({
+                body: { firstName: 'Anna', lastName: 'Nowak' },
+            });
+            editAccountMiddleware(req, res, next);
+            expect(next).toHaveBeenCalled();
+            expect(req.body).toEqual({ firstName: 'Anna', lastName: 'Nowak' });
+
+            const next2 = vi.fn();
+            const { req: req2, res: res2 } = createMockReqRes({
+                body: { isEnabled: false },
+            });
+            editAccountMiddleware(req2, res2, next2);
+            expect(next2).toHaveBeenCalled();
+        });
+
+        it('editAccount should reject role escalation and forbidden fields with VALIDATION_ERROR', () => {
+            const next = vi.fn();
+            const forbiddenBodies = [
+                { role: ConstantsGlobal.Account.ROLES_ENUM.MENTOR },
+                { confirmed: true },
+                { rodoAgreement: true },
+                { rodoAgreementAcceptedAt: '2026-12-10T12:00:00.000Z' },
+                { rodoAgreementLocale: 'pl' },
+                { cookiesAgreement: true },
+                { verificationCodes: [] },
+                { failedLoginAttempts: 0 },
+                { lastSeenAt: '2026-12-10T12:00:00.000Z' },
+                { isEnabled: true },
+            ];
+
+            for (const body of forbiddenBodies) {
+                const { req, res } = createMockReqRes({ body });
+                expect(() => editAccountMiddleware(req, res, next)).toThrowError(ApiError);
+            }
+            expect(next).not.toHaveBeenCalled();
         });
     });
 });

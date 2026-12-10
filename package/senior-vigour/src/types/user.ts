@@ -1,3 +1,5 @@
+import type { RegisterLegalAcceptancePayload } from './rodo.contract';
+
 export const UserRoleEnum = {
     SENIOR: 'SENIOR',
     MENTOR: 'MENTOR',
@@ -18,6 +20,8 @@ export interface IUser {
     countryCode?: string;
     cookiesAgreement?: boolean;
     rodoAgreement?: boolean;
+    rodoAgreementAcceptedAt?: string;
+    rodoAgreementLocale?: string;
 }
 
 export interface IUserLogin {
@@ -27,6 +31,11 @@ export interface IUserLogin {
 
 export interface IUserRegistration {
     email: string;
+    firstName: string;
+    lastName: string;
+    countryCode: string;
+    role: UserRole;
+    legalAcceptance: RegisterLegalAcceptancePayload;
     userInterfaceLanguage?: string;
 }
 

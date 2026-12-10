@@ -1,41 +1,26 @@
-import * as ct from 'countries-and-timezones';
 import { Request, Response, Router } from 'express';
 import { Helper } from '../shared/defs';
 import { appResponse, appRoute } from '../shared/route';
 import { security } from '../shared/security';
-
 import * as accountValidation from '../middlewares/validators/userAuth';
-
 import { accountService, mailService } from '../services';
-
 import { ConstantsGlobal } from '../core/constants';
 import * as errorsAdapter from '../core/errorAdapter';
-import { IAccount } from '../models/Account';
 
 export async function register(req: Request, res: Response) {
-    let user = await accountService.DB.findByEmail(req.body?.email?.toLowerCase());
+    const body = req.body as accountService.Model.RegisterAccountInput;
+    const { user, isNewUser, verificationCode } = await accountService.helpers.registerAccount(
+        body,
+        req.headers['user-agent']
+    );
 
-    const verificationCode = accountService.helpers.generateVerificationCode();
+    new mailService.Email(user).sendVerificationCode(
+        verificationCode,
+        user?.userInterfaceLanguage,
+        isNewUser
+    );
 
-    if (!user) {
-        const userData = req.body;
-
-        const newUser: accountService.Model.IAccount = {
-            ...userData,
-            lastSeenAt: new Date().toISOString(),
-            latestUserAgentData: req.headers['user-agent'],
-            email: userData.email.toLowerCase(),
-            verificationCodes: [{ createdAt: new Date().toISOString(), value: verificationCode }],
-        };
-
-        user = await accountService.DB.create(newUser);
-    } else {
-        user = await accountService.DB.update(user._id, { verificationCodes: [{ createdAt: new Date().toISOString(), value: verificationCode }, ...(user?.verificationCodes || [])].slice(0, ConstantsGlobal.App.VERIFICATION_CODES_ARRAY_LENGTH) });
-    }
-
-    new mailService.Email(user).sendVerificationCode(verificationCode, user?.userInterfaceLanguage, !user?.confirmed);
-
-    const responseBody = {
+    const responseBody: accountService.Model.VerificationRequiredResponse = {
         message: 'Verification required',
         ...(Helper.isTestModeEnabled() && { verificationCode }),
     };
@@ -43,46 +28,29 @@ export async function register(req: Request, res: Response) {
 }
 
 export async function login(req: Request, res: Response) {
-    const [emailToLowerCase, testPlanetGoals] = req.body.email.toLowerCase().split(ConstantsGlobal.App.TEST_MAIL_DOMAIN);
+    const body = req.body as accountService.Model.LoginAccountInput;
+    const [emailToLowerCase] = body.email.toLowerCase().split(ConstantsGlobal.App.TEST_MAIL_DOMAIN);
     const user = await accountService.DB.findByEmail(emailToLowerCase);
-    if (!user) throw errorsAdapter.Global.createError(errorsAdapter.Global.ErrorsEnum.USER_WITH_EMAIL_NOT_FOUND, { email: req.body.email });
+    if (!user) throw errorsAdapter.Global.createError(errorsAdapter.Global.ErrorsEnum.USER_WITH_EMAIL_NOT_FOUND, { email: body.email });
 
-    const verificationCode = accountService.helpers.generateVerificationCode();
-
-    //if (testPlanetGoals === undefined)
-    // mailService.SendTo.Client.Account.login({
-    //     account: user,
-    //     verificationCode,
-    //     appUrlRedirect: `${req.headers.origin}/confirm`,
-    // });
-
-    // await sendEmail(req.body.email, 'Account verification', verificationCode);
+    const { verificationCode } = await accountService.helpers.issueVerificationCode(user);
     new mailService.Email(user).sendVerificationCode(verificationCode, user.userInterfaceLanguage, false);
-    const userAccountUpdate: IAccount = {
-        verificationCodes: [{ createdAt: new Date().toISOString(), value: verificationCode }, ...(user?.verificationCodes || [])].slice(0, ConstantsGlobal.App.VERIFICATION_CODES_ARRAY_LENGTH),
-    };
 
-    await accountService.DB.update(user._id, userAccountUpdate);
-    const response: any = {
+    const response: accountService.Model.VerificationRequiredResponse = {
         message: 'Verification required',
+        ...(Helper.isTestModeEnabled() && { verificationCode }),
     };
-    if (Helper.isTestModeEnabled()) {
-        response['verificationCode'] = verificationCode;
-    }
     return appResponse.prepareJsonResponse(res, response);
 }
 
 export async function confirm(req: Request, res: Response) {
-    const emailToLowerCase = req.body.email.toLowerCase().split(ConstantsGlobal.App.TEST_MAIL_DOMAIN)[0];
-    let user: accountService.Model.IAccount = await accountService.DB.findByEmail(emailToLowerCase);
+    const body = req.body as accountService.Model.ConfirmAccountInput;
+    const emailToLowerCase = body.email.toLowerCase().split(ConstantsGlobal.App.TEST_MAIL_DOMAIN)[0];
+    let user = await accountService.DB.findByEmail(emailToLowerCase);
     if (!user) throw errorsAdapter.Global.createError(errorsAdapter.Global.ErrorsEnum.USER_WITH_EMAIL_NOT_FOUND, { email: emailToLowerCase });
 
-    const userAgentData = req.headers['user-agent'];
-    await accountService.helpers.validateVerificationCode(user, req.body.verificationCode, userAgentData);
-
-    if (!user.confirmed) {
-        user = await accountService.DB.update(user._id, { confirmed: true });
-    }
+    await accountService.helpers.validateVerificationCode(user, body.verificationCode, req.headers['user-agent']);
+    if (!user.confirmed) user = await accountService.DB.update(user._id, { confirmed: true });
 
     const token = security.generateSpecificToken({ id: user._id, role: user.role }, '7d');
     return appResponse.prepareJsonResponse(res, { token, user: accountService.helpers.secureOutput(user) });
@@ -108,22 +76,12 @@ export async function getCurrentUser(req: Request, res: Response) {
 }
 
 export async function updateAccount(req: Request, res: Response) {
-    let user = await accountService.DB.Find.byId(req.params.userId?.toString());
+    const body = req.body as accountService.Model.UpdateAccountInput;
+    const user = await accountService.DB.Find.byId(req.params.userId?.toString());
     if (!user) throw errorsAdapter.Global.createError(errorsAdapter.Global.ErrorsEnum.USER_NOT_FOUND, { userId: req.params.userId });
 
-    if (req.body?.email && user.email !== req.body.email) throw errorsAdapter.Global.createError(errorsAdapter.Global.ErrorsEnum.USER_WITH_EMAIL_NOT_FOUND, { email: req.body.email });
-
-    if (req.body?.isEnabled === false) {
-        user = await accountService.helpers.deactivateUserAccount(user._id);
-    } else {
-        const userUpdate: accountService.Model.IAccount = {
-            ...req.body,
-        };
-
-        user = await accountService.DB.update(user._id, userUpdate);
-    }
-
-    return appResponse.prepareJsonResponse(res, accountService.helpers.secureOutput(user));
+    const updatedUser = await accountService.helpers.updateUserProfile(user, body);
+    return appResponse.prepareJsonResponse(res, accountService.helpers.secureOutput(updatedUser));
 }
 
 export default function setup(router: Router) {

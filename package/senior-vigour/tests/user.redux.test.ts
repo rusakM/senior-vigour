@@ -132,15 +132,25 @@ describe('User checkEmail and signUp Sagas with userInterfaceLanguage', () => {
             expect(gen.next().done).toBe(true);
         });
 
-        it('signUp saga sends payload with userInterfaceLanguage: en', () => {
-            const registrationData: IUserRegistration = { email: 'newuser@example.com' };
+        it('signUp saga sends full registration payload with userInterfaceLanguage: en', () => {
+            const registrationData: IUserRegistration = {
+                email: 'newuser@example.com',
+                firstName: 'Jan',
+                lastName: 'Kowalski',
+                countryCode: 'PL',
+                role: UserRoleEnum.SENIOR,
+                legalAcceptance: {
+                    accepted: true,
+                    documentLocale: 'en',
+                },
+            };
             const gen = signUp(signUpStart(registrationData));
 
             expect(gen.next().value).toEqual(
                 call(
                     Api.sendData,
                     constantsUrls.User.signUp,
-                    { userInterfaceLanguage: 'en', email: 'newuser@example.com' },
+                    { userInterfaceLanguage: 'en', ...registrationData },
                     'POST'
                 )
             );
@@ -170,15 +180,25 @@ describe('User checkEmail and signUp Sagas with userInterfaceLanguage', () => {
             expect(gen.next().done).toBe(true);
         });
 
-        it('signUp saga (registration) sends payload with userInterfaceLanguage: pl', () => {
-            const registrationData: IUserRegistration = { email: 'newuser@example.com' };
+        it('signUp saga (registration) sends full registration payload with userInterfaceLanguage: pl', () => {
+            const registrationData: IUserRegistration = {
+                email: 'newuser@example.com',
+                firstName: 'Anna',
+                lastName: 'Nowak',
+                countryCode: 'PL',
+                role: UserRoleEnum.MENTOR,
+                legalAcceptance: {
+                    accepted: true,
+                    documentLocale: 'pl',
+                },
+            };
             const gen = signUp(signUpStart(registrationData));
 
             expect(gen.next().value).toEqual(
                 call(
                     Api.sendData,
                     constantsUrls.User.signUp,
-                    { userInterfaceLanguage: 'pl', email: 'newuser@example.com' },
+                    { userInterfaceLanguage: 'pl', ...registrationData },
                     'POST'
                 )
             );
@@ -198,7 +218,18 @@ describe('User checkEmail and signUp Sagas with userInterfaceLanguage', () => {
         });
 
         it('signUp saga dispatches signUpFailure on API error', () => {
-            const gen = signUp(signUpStart({ email: 'newuser@example.com' }));
+            const registrationData: IUserRegistration = {
+                email: 'newuser@example.com',
+                firstName: 'Jan',
+                lastName: 'Kowalski',
+                countryCode: 'PL',
+                role: UserRoleEnum.SENIOR,
+                legalAcceptance: {
+                    accepted: true,
+                    documentLocale: 'en',
+                },
+            };
+            const gen = signUp(signUpStart(registrationData));
             gen.next();
             expect(gen.throw({ message: 'Registration failed' }).value).toEqual(
                 put(signUpFailure('Registration failed'))

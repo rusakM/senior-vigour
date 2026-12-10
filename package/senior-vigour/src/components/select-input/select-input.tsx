@@ -136,6 +136,7 @@ export const SelectInput: FC<SelectInputProps> = ({
                     autoComplete="off"
                     aria-expanded={isOpened}
                     aria-haspopup="listbox"
+                    aria-invalid={error || undefined}
                 />
                 <button
                     type="button"

@@ -68,6 +68,9 @@ describe('SignIn Page Component', () => {
         expect(within(main).getByRole('button', { name: /^log in$/i })).toBeInTheDocument();
         expect(within(main).getByRole('button', { name: /^back$/i })).toBeInTheDocument();
 
+        // SignIn does not require legal acceptance checkboxes for existing users
+        expect(within(main).queryByRole('checkbox')).not.toBeInTheDocument();
+
         // Footer
         expect(screen.getByRole('contentinfo')).toBeInTheDocument();
     });

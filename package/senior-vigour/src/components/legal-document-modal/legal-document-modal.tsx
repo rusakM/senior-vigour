@@ -44,6 +44,7 @@ export interface LegalDocumentModalProps {
     documentType: LegalDocumentType | null;
     locale?: string;
     onClose: () => void;
+    onFallbackUsed?: (documentType: LegalDocumentType, fallbackUsed: boolean) => void;
 }
 
 interface LegalDocumentModalDialogProps {
@@ -430,6 +431,7 @@ const LegalDocumentModal: FC<LegalDocumentModalProps> = ({
     documentType,
     locale,
     onClose,
+    onFallbackUsed,
 }) => {
     const currentLanguage = useCurrentLanguage();
     const [fallbackState, setFallbackState] = useState<{
@@ -461,9 +463,10 @@ const LegalDocumentModal: FC<LegalDocumentModalProps> = ({
             activeFileUrl={activeFileUrl}
             activeFileName={activeFileName}
             isFallbackEn={isFallbackEn}
-            onFallbackToEn={() =>
-                setFallbackState({ key: resetKey, active: true })
-            }
+            onFallbackToEn={() => {
+                setFallbackState({ key: resetKey, active: true });
+                onFallbackUsed?.(documentType, true);
+            }}
             onClose={onClose}
         />
     );

@@ -8,10 +8,7 @@ export type LegalDocumentType =
 
 export interface RegisterLegalAcceptancePayload {
     accepted: boolean;
-    termsVersion: string;
-    privacyPolicyVersion: string;
     documentLocale: string;
-    fallbackToEnglishUsed: boolean;
 }
 
 export const ConsentMethodEnum = {
@@ -34,10 +31,7 @@ export type ConsentStatus =
 export interface SurveyConsentSubmissionPayload {
     accepted: boolean;
     method: ConsentMethod;
-    consentTextVersion: string;
-    noticeTextVersion: string;
     language: string;
-    fallbackUsed: boolean;
     paperDocumentReference?: string;
 }
 
@@ -50,7 +44,6 @@ export interface ConsentSummaryItem {
     status: ConsentStatus;
     method: ConsentMethod;
     language: string;
-    consentTextVersion: string;
     paperDocumentReference?: string;
     subjectDisplayName?: string;
     withdrawalChannel?: 'SELF_UI' | 'EDUCATOR_UI' | 'ADMIN_EMAIL';

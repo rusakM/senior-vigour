@@ -51,11 +51,121 @@ export namespace helpers {
             isEnabled: user.isEnabled,
             lastName: user.lastName,
             rodoAgreement: user.rodoAgreement,
+            ...(user.rodoAgreementAcceptedAt !== undefined && {
+                rodoAgreementAcceptedAt: user.rodoAgreementAcceptedAt,
+            }),
+            ...(user.rodoAgreementLocale !== undefined && {
+                rodoAgreementLocale: user.rodoAgreementLocale,
+            }),
             role: user.role,
             userInterfaceLanguage: user.userInterfaceLanguage,
         };
 
         return securedAccount;
+    }
+
+    /**
+     * Generates a new OTP code, prepends it to verificationCodes up to the configured limit, and persists it.
+     */
+    export async function issueVerificationCode(
+        user: Model.IAccount
+    ): Promise<{ user: Model.IAccount; verificationCode: string }> {
+        const verificationCode = helpers.generateVerificationCode();
+        const verificationCodes = [
+            { createdAt: new Date().toISOString(), value: verificationCode },
+            ...(user?.verificationCodes || []),
+        ].slice(0, ConstantsGlobal.App.VERIFICATION_CODES_ARRAY_LENGTH);
+
+        const updatedUser = await DB.update(user._id, { verificationCodes });
+        return { user: updatedUser ?? user, verificationCode };
+    }
+
+    /**
+     * Registers a new Senior/Mentor account with RODO acceptance metadata, or issues a login OTP for an existing account.
+     */
+    export async function registerAccount(
+        input: Model.RegisterAccountInput,
+        userAgent?: string
+    ): Promise<{ user: Model.IAccount; isNewUser: boolean; verificationCode: string }> {
+        const normalizedEmail = input.email?.trim().toLowerCase();
+        const existingUser = await DB.findByEmail(normalizedEmail);
+
+        if (existingUser) {
+            const { user, verificationCode } = await helpers.issueVerificationCode(existingUser);
+            return { user, isNewUser: false, verificationCode };
+        }
+
+        if (!input.legalAcceptance?.accepted) {
+            throw errorsAdapter.Core.createError(errorsAdapter.Core.ErrorsEnum.VALIDATION_ERROR, {
+                entity: 'Register credentials',
+                details: 'Legal acceptance is required.',
+            });
+        }
+
+        const nowIso = new Date().toISOString();
+        const verificationCode = helpers.generateVerificationCode();
+        const role =
+            input.role === ConstantsGlobal.Account.ROLES_ENUM.MENTOR
+                ? ConstantsGlobal.Account.ROLES_ENUM.MENTOR
+                : ConstantsGlobal.Account.ROLES_ENUM.SENIOR;
+
+        const newUser: Model.IAccount = {
+            firstName: input.firstName,
+            lastName: input.lastName,
+            email: normalizedEmail,
+            countryCode: input.countryCode,
+            role,
+            ...(input.userInterfaceLanguage !== undefined && {
+                userInterfaceLanguage: input.userInterfaceLanguage,
+            }),
+            confirmed: false,
+            isEnabled: true,
+            rodoAgreement: true,
+            rodoAgreementAcceptedAt: nowIso,
+            rodoAgreementLocale: input.legalAcceptance.documentLocale,
+            lastSeenAt: nowIso,
+            latestUserAgentData: userAgent,
+            verificationCodes: [{ createdAt: nowIso, value: verificationCode }],
+        };
+
+        const createdUser = await DB.create(newUser);
+        if (!createdUser) {
+            throw errorsAdapter.Core.createError(errorsAdapter.Core.ErrorsEnum.UNEXPECTED_ERROR, {
+                entity: 'Account',
+            });
+        }
+
+        return { user: createdUser, isNewUser: true, verificationCode };
+    }
+
+    /**
+     * Updates whitelisted profile fields or deactivates the account when isEnabled is false.
+     */
+    export async function updateUserProfile(
+        user: Model.IAccount,
+        input: Model.UpdateAccountInput
+    ): Promise<Model.IAccount | null> {
+        if (input?.email && user.email !== input.email) {
+            throw errorsAdapter.Global.createError(errorsAdapter.Global.ErrorsEnum.USER_WITH_EMAIL_NOT_FOUND, {
+                email: input.email,
+            });
+        }
+
+        if (input?.isEnabled === false) {
+            return await helpers.deactivateUserAccount(user._id);
+        }
+
+        const userUpdate: Model.IAccount = {
+            ...(input.firstName !== undefined && { firstName: input.firstName }),
+            ...(input.lastName !== undefined && { lastName: input.lastName }),
+            ...(input.countryCode !== undefined && { countryCode: input.countryCode }),
+            ...(input.userInterfaceLanguage !== undefined && {
+                userInterfaceLanguage: input.userInterfaceLanguage,
+            }),
+            ...(input.email && input.email === user.email && { email: input.email }),
+        };
+
+        return await DB.update(user._id, userUpdate);
     }
 
     export async function validateVerificationCode(user: Model.IAccount, code: string, userAgentData?: string): Promise<void> {

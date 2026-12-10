@@ -241,12 +241,14 @@ describe('LegalDocumentModal Component', () => {
     });
 
     it('automatically falls back to English and shows fallback banner when non-English PDF fails to load, then shows error if English also fails', () => {
+        const onFallbackUsed = vi.fn();
         const { rerender } = render(
             <LegalDocumentModal
                 isOpen={true}
                 documentType={LegalDocumentTypeEnum.PRIVACY_POLICY}
                 locale="es"
                 onClose={vi.fn()}
+                onFallbackUsed={onFallbackUsed}
             />,
         );
 
@@ -259,6 +261,7 @@ describe('LegalDocumentModal Component', () => {
         // Simulate missing ES PDF on CDN -> auto-switch to EN with fallback banner
         fireEvent.click(screen.getByTestId('mock-trigger-load-error'));
 
+        expect(onFallbackUsed).toHaveBeenCalledWith(LegalDocumentTypeEnum.PRIVACY_POLICY, true);
         expect(screen.getByTestId('legal-modal-fallback-banner')).toBeInTheDocument();
         expect(screen.getByTestId('mock-legal-pdf-document')).toHaveAttribute('data-file', enUrl);
         expect(screen.getByRole('link', { name: /open in new tab/i })).toHaveAttribute('href', enUrl);

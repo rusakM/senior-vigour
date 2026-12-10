@@ -41,6 +41,14 @@
         border-color: colors.$violet;
     }
 
+    &.errorInput {
+        border-color: colors.$red;
+
+        &:focus {
+            border-color: colors.$red;
+        }
+    }
+
     &:disabled {
         opacity: 0.6;
         cursor: not-allowed;

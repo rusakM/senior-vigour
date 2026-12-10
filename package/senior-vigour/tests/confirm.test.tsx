@@ -312,6 +312,38 @@ describe('Confirm Page Component', () => {
         });
     });
 
+    it('navigates to landing page when verification succeeds for newly registered complete user with rodoAgreementAcceptedAt', async () => {
+        const testStore = createTestStore();
+
+        render(
+            <Provider store={testStore}>
+                <BrowserRouter>
+                    <Confirm />
+                </BrowserRouter>
+            </Provider>
+        );
+
+        testStore.dispatch(
+            setCurrentUser({
+                _id: '456',
+                email: 'new-senior@example.com',
+                firstName: 'Anna',
+                lastName: 'Nowak',
+                countryCode: 'PL',
+                role: 'SENIOR',
+                confirmed: true,
+                rodoAgreement: true,
+                rodoAgreementAcceptedAt: '2026-12-10T20:00:00.000Z',
+                rodoAgreementLocale: 'pl',
+            })
+        );
+
+        await waitFor(() => {
+            expect(mockedNavigate).toHaveBeenCalledWith('/');
+        });
+        expect(mockedNavigate).not.toHaveBeenCalledWith('/signup-finish');
+    });
+
     it('calls onResend callback and dispatches checkEmailStart when Resend Code is clicked', () => {
         const testStore = createTestStore();
         const dispatchSpy = vi.spyOn(testStore, 'dispatch');
