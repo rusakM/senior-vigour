@@ -1,4 +1,4 @@
-import type { IPlayerPoll, IQuestion } from '../../types/poll';
+import type { IPlayerPoll, IQuestion, ISeniorDetails } from '../../types/poll';
 
 export const PollActionTypes = {
     FETCH_QUESTIONS_START: 'FETCH_QUESTIONS_START',
@@ -26,7 +26,7 @@ export interface IPollState {
     currentQuestionIndex: number;
     activePoll: IPlayerPoll | null;
     playerPolls: IPlayerPoll[];
-    seniorDetails: { firstName: string; lastName: string } | null;
+    seniorDetails: ISeniorDetails | null;
     isFetchingQuestions: boolean;
     isFetchingPlayerPoll: boolean;
     isFetchingPlayerPolls: boolean;

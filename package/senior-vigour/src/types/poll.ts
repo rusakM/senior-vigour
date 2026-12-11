@@ -72,6 +72,12 @@ export interface IPlayerPoll {
     updatedAt?: string;
 }
 
+export interface ISeniorDetails {
+    firstName: string;
+    lastName: string;
+    consent?: SurveyConsentSubmissionPayload;
+}
+
 export interface IStartPollPayload {
     firstName?: string;
     lastName?: string;

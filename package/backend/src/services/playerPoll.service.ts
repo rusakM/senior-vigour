@@ -5,6 +5,7 @@ import { accountService, questionService } from '.';
 import { ConstantsCourse, ConstantsGlobal } from '../core/constants';
 import * as ErrorsAdapter from '../core/errorAdapter';
 import {
+    ConsentMethod,
     ConsentMethodEnum,
     ConsentStatusEnum,
     SurveyConsentSubmissionPayload,
@@ -100,21 +101,40 @@ export function calculateCategoryScores(
     });
 }
 
-export function parseSeniorSelfConsent(consent?: SurveyConsentSubmissionPayload): {
+/**
+ * Validates and normalizes an explicit survey consent submission against the allowed consent methods.
+ */
+export function parseConsentSubmission(
+    consent: SurveyConsentSubmissionPayload | undefined,
+    allowedMethods: readonly ConsentMethod[]
+): {
     language: string;
+    method: ConsentMethod;
+    paperDocumentReference?: string;
 } {
     const language =
         typeof consent?.language === 'string' ? consent.language.trim().toLowerCase() : '';
 
     if (
         consent?.accepted !== true ||
-        consent?.method !== ConsentMethodEnum.SENIOR_SELF_CHECKBOX ||
+        !consent?.method ||
+        !allowedMethods.includes(consent.method) ||
         language.length < 2
     ) {
         throw ErrorsAdapter.Poll.createError(ErrorsAdapter.Poll.ErrorsEnum.CONSENT_REQUIRED);
     }
 
-    return { language };
+    const trimmedRef =
+        consent.method === ConsentMethodEnum.EDUCATOR_PAPER_STATEMENT &&
+        typeof consent.paperDocumentReference === 'string'
+            ? consent.paperDocumentReference.trim()
+            : '';
+
+    return {
+        language,
+        method: consent.method,
+        ...(trimmedRef ? { paperDocumentReference: trimmedRef } : {}),
+    };
 }
 
 export namespace Helpers {
@@ -124,36 +144,34 @@ export namespace Helpers {
         const isMentor = dto.role === ConstantsGlobal.Account.ROLES_ENUM.MENTOR;
         let firstName = dto.firstName?.trim() ?? '';
         let lastName = dto.lastName?.trim() ?? '';
-        let consentFields: Pick<
-            Model.IPlayerPollBasic,
-            'consentGrantedAt' | 'consentLanguage' | 'consentMethod' | 'consentStatus'
-        > = {};
 
-        if (isMentor) {
-            if (!firstName || !lastName) {
-                throw ErrorsAdapter.Poll.createError(
-                    ErrorsAdapter.Poll.ErrorsEnum.SENIOR_DETAILS_REQUIRED
+        if (isMentor && (!firstName || !lastName)) {
+            throw ErrorsAdapter.Poll.createError(
+                ErrorsAdapter.Poll.ErrorsEnum.SENIOR_DETAILS_REQUIRED
+            );
+        }
+
+        const allowedMethods: readonly ConsentMethod[] = isMentor
+            ? [
+                  ConsentMethodEnum.EDUCATOR_ORAL_CONFIRMATION,
+                  ConsentMethodEnum.EDUCATOR_PAPER_STATEMENT,
+              ]
+            : [ConsentMethodEnum.SENIOR_SELF_CHECKBOX];
+
+        const { language, method, paperDocumentReference } = parseConsentSubmission(
+            dto.consent,
+            allowedMethods
+        );
+
+        if (!isMentor && (!firstName || !lastName)) {
+            const account = await accountService.DB.Find.byId(dto.playerId);
+            if (!account) {
+                throw ErrorsAdapter.Global.createError(
+                    ErrorsAdapter.Global.ErrorsEnum.USER_NOT_FOUND
                 );
             }
-        } else {
-            const { language } = parseSeniorSelfConsent(dto.consent);
-            consentFields = {
-                consentGrantedAt: new Date().toISOString(),
-                consentLanguage: language,
-                consentMethod: ConsentMethodEnum.SENIOR_SELF_CHECKBOX,
-                consentStatus: ConsentStatusEnum.GRANTED,
-            };
-
-            if (!firstName || !lastName) {
-                const account = await accountService.DB.Find.byId(dto.playerId);
-                if (!account) {
-                    throw ErrorsAdapter.Global.createError(
-                        ErrorsAdapter.Global.ErrorsEnum.USER_NOT_FOUND
-                    );
-                }
-                firstName = firstName || account.firstName || '';
-                lastName = lastName || account.lastName || '';
-            }
+            firstName = firstName || account.firstName || '';
+            lastName = lastName || account.lastName || '';
         }
 
         const initialCategoryScores = calculateCategoryScores([]);
@@ -161,7 +179,11 @@ export namespace Helpers {
         return await DB.create({
             answers: [],
             categoryScores: initialCategoryScores,
-            ...consentFields,
+            consentGrantedAt: new Date().toISOString(),
+            consentLanguage: language,
+            consentMethod: method,
+            consentStatus: ConsentStatusEnum.GRANTED,
+            ...(paperDocumentReference ? { paperDocumentReference } : {}),
             firstName,
             lastName,
             ...(isMentor ? { mentorId: dto.playerId } : {}),
@@ -206,13 +228,11 @@ export namespace Helpers {
             );
         }
 
-        if (!playerPoll.mentorId) {
-            if (!playerPoll.consentStatus) {
-                throw ErrorsAdapter.Poll.createError(ErrorsAdapter.Poll.ErrorsEnum.CONSENT_REQUIRED);
-            }
-            if (playerPoll.consentStatus !== ConsentStatusEnum.GRANTED) {
-                throw ErrorsAdapter.Poll.createError(ErrorsAdapter.Poll.ErrorsEnum.CONSENT_WITHDRAWN);
-            }
+        if (!playerPoll.consentStatus) {
+            throw ErrorsAdapter.Poll.createError(ErrorsAdapter.Poll.ErrorsEnum.CONSENT_REQUIRED);
+        }
+        if (playerPoll.consentStatus !== ConsentStatusEnum.GRANTED) {
+            throw ErrorsAdapter.Poll.createError(ErrorsAdapter.Poll.ErrorsEnum.CONSENT_WITHDRAWN);
         }
 
         const isCorrect = checkAnswer(question, answerDTO.response);

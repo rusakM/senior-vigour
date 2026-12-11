@@ -2,6 +2,7 @@ import { PollActionTypes } from './poll.types';
 import type {
     IPlayerPoll,
     IQuestion,
+    ISeniorDetails,
     IStartPollPayload,
     ISubmitAnswerPayload,
 } from '../../types/poll';
@@ -82,9 +83,7 @@ export const submitAnswerFailure = (error: string) => ({
     payload: error,
 });
 
-export const setSeniorDetails = (
-    details: { firstName: string; lastName: string } | null
-) => ({
+export const setSeniorDetails = (details: ISeniorDetails | null) => ({
     type: PollActionTypes.SET_SENIOR_DETAILS,
     payload: details,
 });

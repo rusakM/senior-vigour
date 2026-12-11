@@ -1,27 +1,18 @@
-import type { FC, MouseEvent } from 'react';
-import { lazy, Suspense, useId, useState } from 'react';
+import type { FC } from 'react';
+import { useId, useState } from 'react';
 import { useTranslate } from '@tolgee/react';
 
 import Checkbox from '../../../../components/checkbox/checkbox';
-import {
-    downloadLegalDocument,
-    getLegalDocumentInfo,
-    normalizeLegalLocale,
-} from '../../../../helpers/legalDocuments.functions';
+import LegalDocumentActions from '../../../../components/legal-document-actions/legal-document-actions';
+import { normalizeLegalLocale } from '../../../../helpers/legalDocuments.functions';
 import { useCurrentLanguage } from '../../../../translations/useCurrentLanguage';
 import {
     ConsentMethodEnum,
-    LegalDocumentTypeEnum,
-    type LegalDocumentType,
     type SurveyConsentSubmissionPayload,
 } from '../../../../types/rodo.contract';
 
 import BlackArrowIcon from '../../../../assets/icons/black_arrow.svg';
 import styles from './questionnaire-introduction.module.scss';
-
-const LegalDocumentModal = lazy(
-    () => import('../../../../components/legal-document-modal/legal-document-modal'),
-);
 
 export interface QuestionnaireIntroductionProps {
     requireConsent?: boolean;
@@ -48,57 +39,11 @@ const QuestionnaireIntroductionBody: FC<QuestionnaireIntroductionBodyProps> = ({
 
     const [consentAccepted, setConsentAccepted] = useState(false);
     const [validationError, setValidationError] = useState(false);
-    const [activeModalDocType, setActiveModalDocType] =
-        useState<LegalDocumentType | null>(null);
-    const [fallbackLocale, setFallbackLocale] = useState<string | null>(null);
-
-    const privacyInfo = getLegalDocumentInfo(
-        LegalDocumentTypeEnum.PRIVACY_POLICY,
-        currentLanguage,
-    );
-    const termsInfo = getLegalDocumentInfo(
-        LegalDocumentTypeEnum.TERMS_OF_USE,
-        currentLanguage,
-    );
-
-    const fallbackObserved =
-        fallbackLocale !== null &&
-        fallbackLocale === normalizedLanguage &&
-        normalizedLanguage !== 'en';
 
     const handleConsentChange = (checked: boolean) => {
         setConsentAccepted(checked);
         if (checked && validationError) {
             setValidationError(false);
-        }
-    };
-
-    const handleLegalLinkClick = (
-        e: MouseEvent<HTMLAnchorElement>,
-        docType: LegalDocumentType,
-    ) => {
-        if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
-            e.preventDefault();
-            setActiveModalDocType(docType);
-        }
-    };
-
-    const handleDownloadDocument = (docType: LegalDocumentType) => {
-        const docInfo =
-            docType === LegalDocumentTypeEnum.PRIVACY_POLICY ? privacyInfo : termsInfo;
-        const targetUrl = fallbackObserved ? docInfo.englishFileUrl : docInfo.fileUrl;
-        const targetFileName = fallbackObserved
-            ? docInfo.englishFileName
-            : docInfo.fileName;
-        downloadLegalDocument(targetUrl, targetFileName);
-    };
-
-    const handleModalFallbackUsed = (
-        _docType: LegalDocumentType,
-        used: boolean,
-    ) => {
-        if (used && normalizedLanguage !== 'en') {
-            setFallbackLocale(normalizedLanguage);
         }
     };
 
@@ -201,102 +146,7 @@ const QuestionnaireIntroductionBody: FC<QuestionnaireIntroductionBodyProps> = ({
                             )}
                         </p>
 
-                        {fallbackObserved && (
-                            <div
-                                className={styles.fallbackWarning}
-                                role="status"
-                                data-testid="rodo-fallback-warning"
-                            >
-                                {t(
-                                    'consents.selfAssessment.fallbackNotice',
-                                    'The full document was opened in English because a translation in your selected language is unavailable. Proceed only if you understand its content.',
-                                )}
-                            </div>
-                        )}
-
-                        <div className={styles.legalActionsGrid}>
-                            <div className={styles.legalActionGroup}>
-                                <a
-                                    href={
-                                        fallbackObserved
-                                            ? privacyInfo.englishFileUrl
-                                            : privacyInfo.fileUrl
-                                    }
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className={styles.legalLink}
-                                    data-a11y-link="true"
-                                    data-testid="rodo-preview-privacy-policy"
-                                    onClick={(e) =>
-                                        handleLegalLinkClick(
-                                            e,
-                                            LegalDocumentTypeEnum.PRIVACY_POLICY,
-                                        )
-                                    }
-                                >
-                                    {t(
-                                        'consents.selfAssessment.previewPrivacyPolicy',
-                                        'Read Privacy Policy',
-                                    )}
-                                </a>
-                                <button
-                                    type="button"
-                                    className={styles.downloadDocButton}
-                                    data-testid="rodo-download-privacy-policy"
-                                    onClick={() =>
-                                        handleDownloadDocument(
-                                            LegalDocumentTypeEnum.PRIVACY_POLICY,
-                                        )
-                                    }
-                                >
-                                    {t(
-                                        'consents.selfAssessment.downloadPrivacyPolicy',
-                                        'Download Privacy Policy (PDF)',
-                                    )}
-                                </button>
-                            </div>
-
-                            <div className={styles.legalActionGroup}>
-                                <a
-                                    href={
-                                        fallbackObserved
-                                            ? termsInfo.englishFileUrl
-                                            : termsInfo.fileUrl
-                                    }
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className={styles.legalLink}
-                                    data-a11y-link="true"
-                                    data-testid="rodo-preview-terms"
-                                    onClick={(e) =>
-                                        handleLegalLinkClick(
-                                            e,
-                                            LegalDocumentTypeEnum.TERMS_OF_USE,
-                                        )
-                                    }
-                                >
-                                    {t(
-                                        'consents.selfAssessment.previewTerms',
-                                        'Read Terms of Use',
-                                    )}
-                                </a>
-                                <button
-                                    type="button"
-                                    className={styles.downloadDocButton}
-                                    data-testid="rodo-download-terms"
-                                    onClick={() =>
-                                        handleDownloadDocument(
-                                            LegalDocumentTypeEnum.TERMS_OF_USE,
-                                        )
-                                    }
-                                >
-                                    {t(
-                                        'consents.selfAssessment.downloadTerms',
-                                        'Download Terms of Use (PDF)',
-                                    )}
-                                </button>
-                            </div>
-                        </div>
+                        <LegalDocumentActions />
                     </div>
 
                     <div className={styles.consentCheckboxWrapper}>
@@ -374,18 +224,6 @@ const QuestionnaireIntroductionBody: FC<QuestionnaireIntroductionBodyProps> = ({
                     </button>
                 )}
             </div>
-
-            {activeModalDocType !== null && (
-                <Suspense fallback={null}>
-                    <LegalDocumentModal
-                        isOpen={true}
-                        documentType={activeModalDocType}
-                        locale={currentLanguage}
-                        onFallbackUsed={handleModalFallbackUsed}
-                        onClose={() => setActiveModalDocType(null)}
-                    />
-                </Suspense>
-            )}
         </div>
     );
 };

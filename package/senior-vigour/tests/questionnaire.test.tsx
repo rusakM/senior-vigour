@@ -135,7 +135,7 @@ describe('Questionnaire (Self-Assessment) Page Component', () => {
         });
     });
 
-    describe('MENTOR Role Flow (Senior Details Form -> Introduction)', () => {
+    describe('MENTOR Role Flow (Educator RODO Gate -> Senior Details -> Introduction)', () => {
         const mentorUser: Partial<IUser> = {
             _id: 'user-mentor-1',
             email: 'mentor@example.com',
@@ -144,7 +144,7 @@ describe('Questionnaire (Self-Assessment) Page Component', () => {
             role: UserRoleEnum.MENTOR,
         };
 
-        it('initially renders Senior Details Form for MENTOR user', () => {
+        it('initially renders Step 1 Educator RODO consent gate without senior name inputs for MENTOR user', () => {
             const store = createTestStore(mentorUser);
 
             render(
@@ -157,21 +157,43 @@ describe('Questionnaire (Self-Assessment) Page Component', () => {
 
             expect(mockedNavigate).not.toHaveBeenCalled();
 
+            expect(screen.getByTestId('educator-rodo-section')).toBeInTheDocument();
             expect(
-                screen.getByRole('heading', {
-                    name: "Enter the senior's details",
-                })
+                screen.getByRole('heading', { name: 'Personal Data Protection' })
             ).toBeInTheDocument();
+            expect(screen.queryByPlaceholderText('First name')).not.toBeInTheDocument();
+            expect(screen.queryByPlaceholderText('Last name')).not.toBeInTheDocument();
 
-            expect(screen.getByPlaceholderText('First name')).toBeInTheDocument();
-            expect(screen.getByPlaceholderText('Last name')).toBeInTheDocument();
-            expect(screen.getByRole('textbox', { name: 'First name' })).toBeInTheDocument();
-            expect(screen.getByRole('textbox', { name: 'Last name' })).toBeInTheDocument();
-            expect(screen.getByRole('button', { name: 'Confirm' })).toBeInTheDocument();
-            expect(screen.getByRole('button', { name: 'Back' })).toBeInTheDocument();
+            const radioGroup = screen.getByRole('radiogroup');
+            expect(radioGroup).toBeInTheDocument();
+            const oralRadio = screen.getByRole('radio', {
+                name: 'Explicit oral statement',
+            });
+            const paperRadio = screen.getByRole('radio', {
+                name: 'Signed paper statement',
+            });
+            expect(oralRadio).not.toBeChecked();
+            expect(paperRadio).not.toBeChecked();
+
+            const attestationCheckbox = screen.getByRole('checkbox');
+            expect(attestationCheckbox).toHaveAttribute(
+                'id',
+                'educatorConsentAttestation'
+            );
+            expect(attestationCheckbox).not.toBeChecked();
+
+            expect(
+                screen.getByTestId('educator-print-notice-button')
+            ).toBeInTheDocument();
+            expect(
+                screen.getByTestId('educator-consent-proceed-button')
+            ).toBeInTheDocument();
+            expect(
+                screen.getByTestId('questionnaire-decline-button')
+            ).toBeInTheDocument();
         });
 
-        it('shows validation error when submitting empty senior details and clears error on input', () => {
+        it('blocks Step 2 and shows educator-consent-error when clicking Proceed without method and attestation', () => {
             const store = createTestStore(mentorUser);
 
             render(
@@ -182,25 +204,32 @@ describe('Questionnaire (Self-Assessment) Page Component', () => {
                 </Provider>
             );
 
-            const confirmBtn = screen.getByRole('button', { name: 'Confirm' });
-            fireEvent.click(confirmBtn);
+            // Missing both method and attestation
+            fireEvent.click(screen.getByTestId('educator-consent-proceed-button'));
+            const firstAlert = screen.getByTestId('educator-consent-error');
+            expect(firstAlert).toHaveAttribute('role', 'alert');
+            expect(screen.queryByPlaceholderText('First name')).not.toBeInTheDocument();
 
-            expect(screen.getByRole('alert')).toHaveTextContent(
-                'Please fill in all fields to proceed.'
+            // Selecting method clears error, but still blocks if attestation unchecked
+            fireEvent.click(
+                screen.getByRole('radio', { name: 'Explicit oral statement' })
             );
+            expect(screen.queryByTestId('educator-consent-error')).not.toBeInTheDocument();
 
-            // Typing clears validation error
-            const nameInput = screen.getByPlaceholderText('First name');
-            fireEvent.change(nameInput, { target: { value: 'Jan' } });
+            fireEvent.click(screen.getByTestId('educator-consent-proceed-button'));
+            expect(screen.getByTestId('educator-consent-error')).toHaveAttribute(
+                'role',
+                'alert'
+            );
+            expect(screen.queryByPlaceholderText('First name')).not.toBeInTheDocument();
 
-            expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-
-            // Submitting with only first name still triggers validation error
-            fireEvent.click(confirmBtn);
-            expect(screen.getByRole('alert')).toBeInTheDocument();
+            // Checking attestation clears error
+            fireEvent.click(screen.getByRole('checkbox'));
+            expect(screen.queryByTestId('educator-consent-error')).not.toBeInTheDocument();
         });
 
-        it('navigates to materials page when Back button is clicked on Senior Details Form', () => {
+        it('calls window.print() when Print privacy notice button is clicked', () => {
+            const printSpy = vi.spyOn(window, 'print').mockImplementation(() => {});
             const store = createTestStore(mentorUser);
 
             render(
@@ -211,13 +240,82 @@ describe('Questionnaire (Self-Assessment) Page Component', () => {
                 </Provider>
             );
 
-            const backBtn = screen.getByRole('button', { name: 'Back' });
-            fireEvent.click(backBtn);
+            fireEvent.click(screen.getByTestId('educator-print-notice-button'));
+            expect(printSpy).toHaveBeenCalledTimes(1);
+            printSpy.mockRestore();
+        });
 
+        it('opens Privacy Policy and Terms modals, displays EN fallback warning in non-EN locale, and downloads PDF on Educator Step 1', async () => {
+            mockTolgeeLanguage = 'es';
+            const downloadSpy = vi
+                .spyOn(legalHelpers, 'downloadLegalDocument')
+                .mockImplementation(() => {});
+            const store = createTestStore(mentorUser);
+
+            render(
+                <Provider store={store}>
+                    <MemoryRouter initialEntries={[constantsUrls.Main.diagnosticTest]}>
+                        <Questionnaire />
+                    </MemoryRouter>
+                </Provider>
+            );
+
+            const previewPrivacyLink = screen.getByTestId('rodo-preview-privacy-policy');
+            const previewTermsLink = screen.getByTestId('rodo-preview-terms');
+            expect(previewPrivacyLink).toHaveAttribute('data-a11y-link', 'true');
+            expect(previewTermsLink).toHaveAttribute('data-a11y-link', 'true');
+
+            fireEvent.click(previewPrivacyLink);
+            await screen.findByRole('dialog');
+            fireEvent.click(screen.getByTestId('mock-trigger-load-error'));
+            expect(screen.getByTestId('legal-modal-fallback-banner')).toBeInTheDocument();
+            fireEvent.click(screen.getByTestId('legal-modal-close'));
+
+            expect(screen.getByTestId('rodo-fallback-warning')).toHaveAttribute(
+                'role',
+                'status'
+            );
+
+            fireEvent.click(screen.getByTestId('rodo-download-privacy-policy'));
+            expect(downloadSpy).toHaveBeenCalledWith(
+                '/cdn/legal/privacy-policy/SeniorVigour_Privacy_Policy_en.pdf',
+                'SeniorVigour_Privacy_Policy_en.pdf'
+            );
+
+            fireEvent.click(screen.getByTestId('rodo-download-terms'));
+            expect(downloadSpy).toHaveBeenCalledWith(
+                '/cdn/legal/terms-of-use/SeniorVigour_Terms_of_Use_en.pdf',
+                'SeniorVigour_Terms_of_Use_en.pdf'
+            );
+        });
+
+        it('navigates to materials page and resets poll state when Decline and go back is clicked on Step 1', () => {
+            const store = createTestStore(mentorUser);
+            const dispatchSpy = vi.spyOn(store, 'dispatch');
+
+            render(
+                <Provider store={store}>
+                    <MemoryRouter initialEntries={[constantsUrls.Main.diagnosticTest]}>
+                        <Questionnaire />
+                    </MemoryRouter>
+                </Provider>
+            );
+
+            fireEvent.click(screen.getByTestId('questionnaire-decline-button'));
+
+            expect(dispatchSpy).toHaveBeenCalledWith({
+                type: PollActionTypes.RESET_POLL_STATE,
+            });
+            expect(dispatchSpy).not.toHaveBeenCalledWith(
+                expect.objectContaining({
+                    type: PollActionTypes.START_POLL_START,
+                })
+            );
             expect(mockedNavigate).toHaveBeenCalledWith(constantsUrls.Main.materials);
         });
 
-        it('transitions to Questionnaire Introduction screen without senior self-consent checkbox and starts poll for MENTOR', () => {
+        it('advances to Step 2 after ORAL consent + attestation, validates senior details, and forwards EDUCATOR_ORAL_CONFIRMATION consent on start', () => {
+            mockTolgeeLanguage = 'pl-PL';
             const store = createTestStore(mentorUser);
             const dispatchSpy = vi.spyOn(store, 'dispatch');
             const handleSeniorDetailsSubmit = vi.fn();
@@ -234,21 +332,63 @@ describe('Questionnaire (Self-Assessment) Page Component', () => {
                 </Provider>
             );
 
+            fireEvent.click(
+                screen.getByRole('radio', { name: 'Explicit oral statement' })
+            );
+            fireEvent.click(screen.getByRole('checkbox'));
+            fireEvent.click(screen.getByTestId('educator-consent-proceed-button'));
+
+            // Step 2: Senior details form
+            expect(
+                screen.getByRole('heading', { name: "Enter the senior's details" })
+            ).toBeInTheDocument();
+
+            const confirmBtn = screen.getByRole('button', { name: 'Confirm' });
+            fireEvent.click(confirmBtn);
+            expect(screen.getByRole('alert')).toHaveTextContent(
+                'Please fill in all fields to proceed.'
+            );
+
+            // Typing clears validation error
+            const firstNameInput = screen.getByPlaceholderText('First name');
+            fireEvent.change(firstNameInput, { target: { value: 'Jan' } });
+            expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+
+            // Submitting with only first name still triggers validation error
+            fireEvent.click(confirmBtn);
+            expect(screen.getByRole('alert')).toBeInTheDocument();
+
+            // Back button on Step 2 returns to Step 1 and preserves consent choices
+            fireEvent.click(screen.getByTestId('senior-details-back-button'));
+            expect(screen.getByTestId('educator-rodo-section')).toBeInTheDocument();
+            expect(
+                screen.getByRole('radio', { name: 'Explicit oral statement' })
+            ).toBeChecked();
+            expect(screen.getByRole('checkbox')).toBeChecked();
+
+            // Proceed back to Step 2 and submit valid senior details
+            fireEvent.click(screen.getByTestId('educator-consent-proceed-button'));
             fireEvent.change(screen.getByPlaceholderText('First name'), {
                 target: { value: '  Anna  ' },
             });
             fireEvent.change(screen.getByPlaceholderText('Last name'), {
                 target: { value: '  Kowalska  ' },
             });
-
             fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+
+            const expectedConsent = {
+                accepted: true,
+                method: ConsentMethodEnum.EDUCATOR_ORAL_CONFIRMATION,
+                language: 'pl',
+            };
 
             expect(handleSeniorDetailsSubmit).toHaveBeenCalledWith({
                 firstName: 'Anna',
                 lastName: 'Kowalska',
+                consent: expectedConsent,
             });
 
-            // Now on the Questionnaire Introduction screen (Mentor flow stays without Etap 3 self-consent)
+            // Now on the Questionnaire Introduction screen without senior self-consent box
             expect(
                 screen.queryByRole('heading', { name: "Enter the senior's details" })
             ).not.toBeInTheDocument();
@@ -268,6 +408,59 @@ describe('Questionnaire (Self-Assessment) Page Component', () => {
                 payload: {
                     firstName: 'Anna',
                     lastName: 'Kowalska',
+                    consent: expectedConsent,
+                },
+            });
+        });
+
+        it('shows optional paperDocumentReference text input for PAPER statement (no file upload) and forwards payload on start', () => {
+            const store = createTestStore(mentorUser);
+            const dispatchSpy = vi.spyOn(store, 'dispatch');
+
+            render(
+                <Provider store={store}>
+                    <MemoryRouter initialEntries={[constantsUrls.Main.diagnosticTest]}>
+                        <Questionnaire />
+                    </MemoryRouter>
+                </Provider>
+            );
+
+            expect(
+                screen.queryByLabelText(/Paper statement reference/i)
+            ).not.toBeInTheDocument();
+
+            fireEvent.click(
+                screen.getByRole('radio', { name: 'Signed paper statement' })
+            );
+
+            const paperRefInput = screen.getByLabelText(/Paper statement reference/i);
+            expect(paperRefInput).toHaveAttribute('type', 'text');
+            expect(document.querySelector('input[type="file"]')).toBeNull();
+
+            fireEvent.change(paperRefInput, { target: { value: '  Binder-2026-07  ' } });
+            fireEvent.click(screen.getByRole('checkbox'));
+            fireEvent.click(screen.getByTestId('educator-consent-proceed-button'));
+
+            fireEvent.change(screen.getByPlaceholderText('First name'), {
+                target: { value: 'Jan' },
+            });
+            fireEvent.change(screen.getByPlaceholderText('Last name'), {
+                target: { value: 'Nowak' },
+            });
+            fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+            fireEvent.click(screen.getByTestId('questionnaire-start-button'));
+
+            expect(dispatchSpy).toHaveBeenCalledWith({
+                type: PollActionTypes.START_POLL_START,
+                payload: {
+                    firstName: 'Jan',
+                    lastName: 'Nowak',
+                    consent: {
+                        accepted: true,
+                        method: ConsentMethodEnum.EDUCATOR_PAPER_STATEMENT,
+                        language: 'en',
+                        paperDocumentReference: 'Binder-2026-07',
+                    },
                 },
             });
         });
@@ -662,7 +855,7 @@ describe('Questionnaire (Self-Assessment) Page Component', () => {
             expect(screen.getByRole('checkbox')).not.toBeChecked();
         });
 
-        it('clears completed poll and renders senior details form for MENTOR when visited with existing FINISHED poll', () => {
+        it('clears completed poll and renders fresh Step 1 Educator RODO gate for MENTOR when visited with existing FINISHED poll', () => {
             const mentorUser: IUser = {
                 _id: 'user-mentor-1',
                 email: 'mentor@example.com',
@@ -673,7 +866,15 @@ describe('Questionnaire (Self-Assessment) Page Component', () => {
 
             const store = createTestStore(mentorUser, {
                 activePoll: finishedPoll,
-                seniorDetails: { firstName: 'Jan', lastName: 'Kowalski' },
+                seniorDetails: {
+                    firstName: 'Jan',
+                    lastName: 'Kowalski',
+                    consent: {
+                        accepted: true,
+                        method: ConsentMethodEnum.EDUCATOR_ORAL_CONFIRMATION,
+                        language: 'en',
+                    },
+                },
                 currentQuestionIndex: 5,
             });
 
@@ -692,12 +893,16 @@ describe('Questionnaire (Self-Assessment) Page Component', () => {
             expect(store.getState().poll.activePoll).toBeNull();
             expect(store.getState().poll.seniorDetails).toBeNull();
 
-            // Senior details form is rendered
+            // Fresh Step 1 Educator RODO consent gate is rendered (requires new consent)
+            expect(screen.getByTestId('educator-rodo-section')).toBeInTheDocument();
             expect(
-                screen.getByRole('heading', {
-                    name: "Enter the senior's details",
-                })
-            ).toBeInTheDocument();
+                screen.getByRole('radio', { name: 'Explicit oral statement' })
+            ).not.toBeChecked();
+            expect(
+                screen.getByRole('radio', { name: 'Signed paper statement' })
+            ).not.toBeChecked();
+            expect(screen.getByRole('checkbox')).not.toBeChecked();
+            expect(screen.queryByPlaceholderText('First name')).not.toBeInTheDocument();
         });
     });
 });

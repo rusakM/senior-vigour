@@ -1,6 +1,6 @@
 import type { UnknownAction } from '@reduxjs/toolkit';
 import { type IPollState, PollActionTypes } from './poll.types';
-import type { IPlayerPoll, IQuestion } from '../../types/poll';
+import type { IPlayerPoll, IQuestion, ISeniorDetails } from '../../types/poll';
 
 export const INITIAL_STATE: IPollState = {
     questions: [],
@@ -127,7 +127,7 @@ const pollReducer = (
         case PollActionTypes.SET_SENIOR_DETAILS:
             return {
                 ...state,
-                seniorDetails: action.payload as { firstName: string; lastName: string } | null,
+                seniorDetails: action.payload as ISeniorDetails | null,
             };
         case PollActionTypes.CLEAR_ACTIVE_POLL:
             return {

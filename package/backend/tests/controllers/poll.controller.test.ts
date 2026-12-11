@@ -118,13 +118,17 @@ describe('poll.controller', () => {
     });
 
     describe('startPoll', () => {
-        it('should create and return a new PlayerPoll', async () => {
+        it('should create and return a new PlayerPoll for MENTOR with educator consent', async () => {
             const mockPoll: playerPollService.Model.IPlayerPoll = {
                 _id: 'poll-1',
                 playerId: 'mentor-1',
                 mentorId: 'mentor-1',
                 firstName: 'Anna',
                 lastName: 'Kowalska',
+                consentMethod: ConsentMethodEnum.EDUCATOR_ORAL_CONFIRMATION,
+                consentStatus: ConsentStatusEnum.GRANTED,
+                consentLanguage: 'pl',
+                consentGrantedAt: '2026-12-11T19:00:00.000Z',
                 status: ConstantsCourse.Game.STATUS_ENUM.STARTED,
                 answers: [],
                 categoryScores: [],
@@ -135,6 +139,12 @@ describe('poll.controller', () => {
                 .spyOn(playerPollService.Helpers, 'createPlayerPoll')
                 .mockResolvedValue(mockPoll);
 
+            const educatorConsent = {
+                accepted: true,
+                method: ConsentMethodEnum.EDUCATOR_ORAL_CONFIRMATION,
+                language: 'pl',
+            };
+
             const { req, res } = createMockReqRes({
                 params: {
                     userId: 'mentor-1',
@@ -143,6 +153,7 @@ describe('poll.controller', () => {
                 body: {
                     firstName: 'Anna',
                     lastName: 'Kowalska',
+                    consent: educatorConsent,
                 },
             });
 
@@ -153,6 +164,7 @@ describe('poll.controller', () => {
                 role: ConstantsGlobal.Account.ROLES_ENUM.MENTOR,
                 firstName: 'Anna',
                 lastName: 'Kowalska',
+                consent: educatorConsent,
             });
             expect(res.status).toHaveBeenCalledWith(200);
             expect(res.json).toHaveBeenCalledWith(mockPoll);
@@ -494,15 +506,138 @@ describe('poll.controller', () => {
             expect(next).not.toHaveBeenCalled();
         });
 
-        it('validateStartPoll should require firstName and lastName for MENTOR role', () => {
+        it('validateStartPoll should require firstName and lastName (VALIDATION_ERROR) for MENTOR role', () => {
             const { req, res } = createMockReqRes({
                 params: { role: ConstantsGlobal.Account.ROLES_ENUM.MENTOR } as any,
-                body: { firstName: 'Anna' },
+                body: {
+                    firstName: 'Anna',
+                    consent: {
+                        accepted: true,
+                        method: ConsentMethodEnum.EDUCATOR_ORAL_CONFIRMATION,
+                        language: 'pl',
+                    },
+                },
             });
             const next = vi.fn() as NextFunction;
 
-            expect(() => validateStartPoll(req, res, next)).toThrowError(ApiError);
+            try {
+                validateStartPoll(req, res, next);
+                expect.unreachable('Expected VALIDATION_ERROR');
+            } catch (error) {
+                expect(error).toBeInstanceOf(ApiError);
+                expect((error as ApiError).name).toBe('VALIDATION_ERROR');
+            }
             expect(next).not.toHaveBeenCalled();
+        });
+
+        it('validateStartPoll should pass and sanitize req.body for MENTOR role with EDUCATOR_ORAL_CONFIRMATION', () => {
+            const { req, res } = createMockReqRes({
+                params: { role: ConstantsGlobal.Account.ROLES_ENUM.MENTOR } as any,
+                body: {
+                    firstName: ' Anna ',
+                    lastName: ' Kowalska ',
+                    consent: {
+                        accepted: true,
+                        method: ConsentMethodEnum.EDUCATOR_ORAL_CONFIRMATION,
+                        language: ' pl ',
+                    },
+                },
+            });
+            const next = vi.fn() as NextFunction;
+
+            validateStartPoll(req, res, next);
+            expect(next).toHaveBeenCalled();
+            expect(req.body).toEqual({
+                firstName: 'Anna',
+                lastName: 'Kowalska',
+                consent: {
+                    accepted: true,
+                    method: ConsentMethodEnum.EDUCATOR_ORAL_CONFIRMATION,
+                    language: 'pl',
+                },
+            });
+        });
+
+        it('validateStartPoll should pass and sanitize req.body for MENTOR role with EDUCATOR_PAPER_STATEMENT and paperDocumentReference', () => {
+            const { req, res } = createMockReqRes({
+                params: { role: ConstantsGlobal.Account.ROLES_ENUM.MENTOR } as any,
+                body: {
+                    firstName: 'Anna',
+                    lastName: 'Kowalska',
+                    consent: {
+                        accepted: true,
+                        method: ConsentMethodEnum.EDUCATOR_PAPER_STATEMENT,
+                        language: 'pl',
+                        paperDocumentReference: ' FORM-01 ',
+                    },
+                },
+            });
+            const next = vi.fn() as NextFunction;
+
+            validateStartPoll(req, res, next);
+            expect(next).toHaveBeenCalled();
+            expect(req.body.consent.paperDocumentReference).toBe('FORM-01');
+        });
+
+        it('validateStartPoll should throw CONSENT_REQUIRED (400) for MENTOR role when consent is missing, accepted is false, or method is invalid (e.g. SENIOR_SELF_CHECKBOX)', () => {
+            const invalidBodies = [
+                { firstName: 'Anna', lastName: 'Kowalska' },
+                {
+                    firstName: 'Anna',
+                    lastName: 'Kowalska',
+                    consent: {
+                        accepted: false,
+                        method: ConsentMethodEnum.EDUCATOR_ORAL_CONFIRMATION,
+                        language: 'pl',
+                    },
+                },
+                {
+                    firstName: 'Anna',
+                    lastName: 'Kowalska',
+                    consent: {
+                        accepted: true,
+                        method: ConsentMethodEnum.SENIOR_SELF_CHECKBOX,
+                        language: 'pl',
+                    },
+                },
+                {
+                    firstName: 'Anna',
+                    lastName: 'Kowalska',
+                    consent: {
+                        accepted: true,
+                        method: 'INVALID_METHOD',
+                        language: 'pl',
+                    },
+                },
+                {
+                    firstName: 'Anna',
+                    lastName: 'Kowalska',
+                    consent: {
+                        accepted: true,
+                        method: ConsentMethodEnum.EDUCATOR_PAPER_STATEMENT,
+                        language: 'pl',
+                        paperDocumentReference: 'x'.repeat(121),
+                    },
+                },
+            ];
+
+            for (const body of invalidBodies) {
+                const { req, res } = createMockReqRes({
+                    params: { role: ConstantsGlobal.Account.ROLES_ENUM.MENTOR } as any,
+                    body,
+                });
+                const next = vi.fn() as NextFunction;
+
+                try {
+                    validateStartPoll(req, res, next);
+                    expect.unreachable('Expected CONSENT_REQUIRED error');
+                } catch (error) {
+                    expect(error).toBeInstanceOf(ApiError);
+                    expect((error as ApiError).name).toBe('CONSENT_REQUIRED');
+                    expect((error as ApiError).httpCode).toBe(400);
+                }
+                expect(next).not.toHaveBeenCalled();
+            }
         });
 
         it('validateStartPoll should pass for SENIOR role with valid explicit consent', () => {

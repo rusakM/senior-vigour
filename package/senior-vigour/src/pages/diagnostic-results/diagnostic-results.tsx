@@ -50,6 +50,15 @@ const DiagnosticResults: FC = () => {
 
     const [expandedCategoryKey, setExpandedCategoryKey] =
         useState<QuestionCategoryEnum | null>(null);
+    const [copiedPollId, setCopiedPollId] = useState<string | null>(null);
+
+    useEffect(() => {
+        if (!copiedPollId) return;
+        const timer = window.setTimeout(() => {
+            setCopiedPollId(null);
+        }, 2500);
+        return () => window.clearTimeout(timer);
+    }, [copiedPollId]);
 
     useEffect(() => {
         if (
@@ -130,9 +139,25 @@ const DiagnosticResults: FC = () => {
         navigate(constantsUrls.Main.diagnosticResults);
     };
 
+    const handleCopySurveyId = async () => {
+        if (!activePoll?._id) return;
+        try {
+            if (navigator.clipboard?.writeText) {
+                await navigator.clipboard.writeText(activePoll._id);
+                setCopiedPollId(activePoll._id);
+            }
+        } catch {
+            // Clipboard access may be unavailable in restricted contexts
+        }
+    };
+
     if (!playerPollId || pollError || isPollBelongingToOtherUser) {
         return <NotFound />;
     }
+
+    const isSurveyIdCopied = Boolean(
+        activePoll?._id && copiedPollId === activePoll._id
+    );
 
     return (
         <div className={styles.pageWrapper} data-testid="diagnostic-results-page">
@@ -141,6 +166,51 @@ const DiagnosticResults: FC = () => {
 
             <main className={styles.contentContainer}>
                 <DiagnosticBanner />
+
+                {activePoll?.mentorId && activePoll._id && (
+                    <section
+                        className={styles.surveyReferenceBox}
+                        data-testid="survey-reference-box"
+                        aria-label={t(
+                            'questionnaire.results.surveyIdLabel',
+                            'Assessment reference ID'
+                        )}
+                    >
+                        <div className={styles.surveyReferenceContent}>
+                            <div className={styles.surveyReferenceHeader}>
+                                <span className={styles.surveyReferenceLabel}>
+                                    {t(
+                                        'questionnaire.results.surveyIdLabel',
+                                        'Assessment reference ID'
+                                    )}
+                                </span>
+                                <code
+                                    className={styles.surveyReferenceId}
+                                    data-testid="survey-reference-id"
+                                >
+                                    {activePoll._id}
+                                </code>
+                            </div>
+                            <p className={styles.surveyReferenceHint}>
+                                {t(
+                                    'questionnaire.results.surveyIdHint',
+                                    'Keep or share this ID with the senior so consent can be located and withdrawn later if requested.'
+                                )}
+                            </p>
+                        </div>
+
+                        <button
+                            type="button"
+                            className={styles.copySurveyIdButton}
+                            onClick={handleCopySurveyId}
+                            data-testid="survey-reference-copy-btn"
+                        >
+                            {isSurveyIdCopied
+                                ? t('questionnaire.results.surveyIdCopied', 'Copied')
+                                : t('questionnaire.results.copySurveyId', 'Copy ID')}
+                        </button>
+                    </section>
+                )}
 
                 <div
                     className={styles.categoriesList}

@@ -22,61 +22,73 @@ export const validateGetQuestion = (req: Request, res: Response, next: NextFunct
     return next();
 };
 
-export const validateStartPoll = (req: Request, res: Response, next: NextFunction) => {
-    const isMentor = req.params.role === ConstantsGlobal.Account.ROLES_ENUM.MENTOR;
-    const body = req.body ?? {};
-
-    if (isMentor) {
-        const schema = Joi.object()
-            .keys({
-                firstName: Joi.string().trim().min(1).required(),
-                lastName: Joi.string().trim().min(1).required(),
-            })
-            .unknown(true);
-
-        const error: Joi.ValidationError = schema.validate(body).error;
-        if (error) {
-            throw errorAdapter.Core.createError(errorAdapter.Core.ErrorsEnum.VALIDATION_ERROR, {
-                entity: 'Start poll',
-                details: error.details,
-            });
-        }
-
-        return next();
-    }
-
-    const seniorProfileSchema = Joi.object()
-        .keys({
-            firstName: Joi.string().trim().allow('').optional(),
-            lastName: Joi.string().trim().allow('').optional(),
-        })
-        .unknown(true);
-
-    const profileError: Joi.ValidationError = seniorProfileSchema.validate(body).error;
-    if (profileError) {
-        throw errorAdapter.Core.createError(errorAdapter.Core.ErrorsEnum.VALIDATION_ERROR, {
-            entity: 'Start poll',
-            details: profileError.details,
-        });
-    }
-
-    const consentSchema = Joi.object({
+const createConsentSchema = (
+    allowedMethods: readonly string[],
+    allowPaperReference = false
+) =>
+    Joi.object({
         consent: Joi.object({
             accepted: Joi.boolean().valid(true).required(),
-            method: Joi.string().valid(ConsentMethodEnum.SENIOR_SELF_CHECKBOX).required(),
+            method: Joi.string()
+                .valid(...allowedMethods)
+                .required(),
             language: Joi.string().trim().min(2).max(10).required(),
+            ...(allowPaperReference
+                ? {
+                      paperDocumentReference: Joi.string()
+                          .trim()
+                          .max(120)
+                          .allow('')
+                          .optional(),
+                  }
+                : {}),
         })
             .unknown(true)
             .required(),
     }).unknown(true);
 
-    const consentError: Joi.ValidationError = consentSchema.validate(body).error;
-    if (consentError) {
-        throw errorAdapter.Poll.createError(errorAdapter.Poll.ErrorsEnum.CONSENT_REQUIRED, {
-            details: consentError.details,
+export const validateStartPoll = (req: Request, res: Response, next: NextFunction) => {
+    const isMentor = req.params.role === ConstantsGlobal.Account.ROLES_ENUM.MENTOR;
+    const body = req.body ?? {};
+
+    const profileSchema = Joi.object(
+        isMentor
+            ? {
+                  firstName: Joi.string().trim().min(1).required(),
+                  lastName: Joi.string().trim().min(1).required(),
+              }
+            : {
+                  firstName: Joi.string().trim().allow('').optional(),
+                  lastName: Joi.string().trim().allow('').optional(),
+              }
+    ).unknown(true);
+
+    const profileValidation = profileSchema.validate(body);
+    if (profileValidation.error) {
+        throw errorAdapter.Core.createError(errorAdapter.Core.ErrorsEnum.VALIDATION_ERROR, {
+            entity: 'Start poll',
+            details: profileValidation.error.details,
         });
     }
 
+    const consentSchema = isMentor
+        ? createConsentSchema(
+              [
+                  ConsentMethodEnum.EDUCATOR_ORAL_CONFIRMATION,
+                  ConsentMethodEnum.EDUCATOR_PAPER_STATEMENT,
+              ],
+              true
+          )
+        : createConsentSchema([ConsentMethodEnum.SENIOR_SELF_CHECKBOX]);
+
+    const consentValidation = consentSchema.validate(profileValidation.value);
+    if (consentValidation.error) {
+        throw errorAdapter.Poll.createError(errorAdapter.Poll.ErrorsEnum.CONSENT_REQUIRED, {
+            details: consentValidation.error.details,
+        });
+    }
+
+    req.body = consentValidation.value;
     return next();
 };
 

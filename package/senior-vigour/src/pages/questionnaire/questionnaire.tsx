@@ -140,11 +140,12 @@ const Questionnaire: FC<QuestionnaireProps> = ({
         if (onStartTest) {
             onStartTest();
         }
+        const resolvedConsent = consent ?? effectiveSeniorDetails?.consent;
         const payload =
-            effectiveSeniorDetails || consent
+            effectiveSeniorDetails || resolvedConsent
                 ? {
                       ...(effectiveSeniorDetails ?? {}),
-                      ...(consent ? { consent } : {}),
+                      ...(resolvedConsent ? { consent: resolvedConsent } : {}),
                   }
                 : undefined;
         dispatch(startPollStart(payload));
@@ -168,6 +169,7 @@ const Questionnaire: FC<QuestionnaireProps> = ({
     ) {
         return (
             <SeniorDetailsForm
+                sessionKey={activePoll?._id ?? null}
                 onSubmit={handleSeniorDetailsSubmit}
                 onBack={handleBackToMaterials}
             />

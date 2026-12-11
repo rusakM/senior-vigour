@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { Provider } from 'react-redux';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { configureStore } from '@reduxjs/toolkit';
@@ -336,5 +336,75 @@ describe('DiagnosticResults Screen', () => {
 
         expect(screen.getByTestId('not-found-page')).toBeInTheDocument();
         expect(screen.getByTestId('not-found-code')).toHaveTextContent('404');
+    });
+
+    it('displays survey-reference-box with activePoll._id and copies ID to clipboard for mentor-led assessments', async () => {
+        const writeTextMock = vi.fn().mockResolvedValue(undefined);
+        Object.defineProperty(navigator, 'clipboard', {
+            value: { writeText: writeTextMock },
+            configurable: true,
+        });
+
+        const mentorPoll: IPlayerPoll = {
+            ...mockPoll,
+            mentorId: 'user-mentor-1',
+        };
+        const store = createTestStore(
+            {
+                activePoll: mentorPoll,
+                questions: createTestQuestions(),
+            },
+            {
+                currentUser: {
+                    _id: 'user-mentor-1',
+                    role: 'MENTOR',
+                    email: 'mentor@example.com',
+                },
+            }
+        );
+
+        renderDiagnosticResults(store, 'poll-abc-123');
+
+        const refBox = screen.getByTestId('survey-reference-box');
+        expect(refBox).toBeInTheDocument();
+        expect(refBox).toHaveTextContent('Assessment reference ID');
+        expect(screen.getByTestId('survey-reference-id')).toHaveTextContent(
+            'poll-abc-123'
+        );
+
+        const copyBtn = screen.getByTestId('survey-reference-copy-btn');
+        expect(copyBtn).toHaveTextContent('Copy ID');
+        fireEvent.click(copyBtn);
+
+        expect(writeTextMock).toHaveBeenCalledWith('poll-abc-123');
+        await waitFor(() => {
+            expect(copyBtn).toHaveTextContent('Copied');
+        });
+    });
+
+    it('does not render survey-reference-box for senior self-assessment results', () => {
+        const seniorPoll: IPlayerPoll = {
+            ...mockPoll,
+            mentorId: undefined,
+        };
+        const store = createTestStore(
+            {
+                activePoll: seniorPoll,
+                questions: createTestQuestions(),
+            },
+            {
+                currentUser: {
+                    _id: 'user-1',
+                    role: 'SENIOR',
+                    email: 'senior@example.com',
+                },
+            }
+        );
+
+        renderDiagnosticResults(store, 'poll-abc-123');
+
+        expect(
+            screen.queryByTestId('survey-reference-box')
+        ).not.toBeInTheDocument();
     });
 });

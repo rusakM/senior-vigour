@@ -1,7 +1,7 @@
 import { createSelector } from 'reselect';
 import type { RootState } from '../store.types';
 import type { IPollState } from './poll.types';
-import type { IPlayerPoll, IQuestion } from '../../types/poll';
+import type { IPlayerPoll, IQuestion, ISeniorDetails } from '../../types/poll';
 
 const selectPollState = (state: RootState): IPollState => state.poll;
 
@@ -27,7 +27,7 @@ export const selectActivePoll = createSelector(
 
 export const selectSeniorDetails = createSelector(
     [selectPollState],
-    (poll): { firstName: string; lastName: string } | null => poll.seniorDetails
+    (poll): ISeniorDetails | null => poll.seniorDetails
 );
 
 export const selectIsFetchingQuestions = createSelector(

@@ -35,6 +35,7 @@ export interface IPlayerPollBasic {
     firstName: string;
     lastName: string;
     mentorId?: string;
+    paperDocumentReference?: string;
     playerId: string;
     score?: number;
     status: ConstantsCourse.Game.STATUS_ENUM;
@@ -102,6 +103,9 @@ const PlayerPollSchema = new Schema<IDBPlayerPoll>(
             required: true,
         },
         mentorId: {
+            type: String,
+        },
+        paperDocumentReference: {
             type: String,
         },
         playerId: {

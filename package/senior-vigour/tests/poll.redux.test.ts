@@ -155,8 +155,17 @@ describe('Poll Redux Module', () => {
             });
         });
 
-        it('creates setSeniorDetails action', () => {
-            const details = { firstName: 'Anna', lastName: 'Nowak' };
+        it('creates setSeniorDetails action with optional consent', () => {
+            const details = {
+                firstName: 'Anna',
+                lastName: 'Nowak',
+                consent: {
+                    accepted: true,
+                    method: ConsentMethodEnum.EDUCATOR_PAPER_STATEMENT,
+                    language: 'pl',
+                    paperDocumentReference: 'Form-12',
+                },
+            };
             expect(actions.setSeniorDetails(details)).toEqual({
                 type: PollActionTypes.SET_SENIOR_DETAILS,
                 payload: details,
@@ -422,6 +431,39 @@ describe('Poll Redux Module', () => {
     describe('Sagas', () => {
         it('startPoll saga starts poll and fetches questions on success', () => {
             const payload = { firstName: 'Anna', lastName: 'Kowalska' };
+            const gen = startPoll({
+                type: PollActionTypes.START_POLL_START,
+                payload,
+            });
+
+            expect(gen.next().value).toEqual(
+                call(Api.sendData, constantsUrls.Poll.start, payload, 'POST')
+            );
+            expect(gen.next(mockActivePoll).value).toEqual(
+                call(Api.getData, constantsUrls.Poll.questions)
+            );
+            expect(gen.next(mockQuestions).value).toEqual(
+                put(
+                    actions.startPollSuccess({
+                        activePoll: mockActivePoll,
+                        questions: mockQuestions,
+                    })
+                )
+            );
+            expect(gen.next().done).toBe(true);
+        });
+
+        it('startPoll saga forwards mentor senior details and consent payload to POST /api/poll/start', () => {
+            const payload = {
+                firstName: 'Anna',
+                lastName: 'Nowak',
+                consent: {
+                    accepted: true,
+                    method: ConsentMethodEnum.EDUCATOR_PAPER_STATEMENT,
+                    language: 'pl',
+                    paperDocumentReference: 'Binder-2026-01',
+                },
+            };
             const gen = startPoll({
                 type: PollActionTypes.START_POLL_START,
                 payload,
