@@ -6,6 +6,7 @@ import { getName, getCodes } from 'country-list';
 import Header from '../../components/header/header';
 import Footer from '../../components/footer/footer';
 import BackgroundShapes from '../../components/background-shapes/background-shapes';
+import ConsentsCenter from '../../components/consents-center/consents-center';
 import PrimaryButton from '../../components/primary-button/primary-button';
 import TextInput from '../../components/text-input/text-input';
 import SelectInput, {
@@ -138,132 +139,138 @@ const EditProfile: FC = () => {
             <Header />
 
             <main className={styles.contentContainer}>
-                <div className={styles.illustrationColumn}>
-                    <img
-                        src={MobileProfileIllustration}
-                        alt=""
-                        role="presentation"
-                        className={styles.mobileIllustration}
-                    />
-                    <img
-                        src={DesktopProfileIllustration}
-                        alt=""
-                        role="presentation"
-                        className={styles.desktopIllustration}
-                    />
+                <div className={styles.topRow}>
+                    <div className={styles.illustrationColumn}>
+                        <img
+                            src={MobileProfileIllustration}
+                            alt=""
+                            role="presentation"
+                            className={styles.mobileIllustration}
+                        />
+                        <img
+                            src={DesktopProfileIllustration}
+                            alt=""
+                            role="presentation"
+                            className={styles.desktopIllustration}
+                        />
+                    </div>
+
+                    <div className={styles.formColumn}>
+                        <h1 className={styles.title}>
+                            {t('profile.title', 'Your Profile')}
+                        </h1>
+
+                        <div className={styles.profileForm}>
+                            <div className={styles.namesRow}>
+                                <div className={styles.fieldGroup}>
+                                    <label htmlFor="firstName" className={styles.label}>
+                                        {t('profile.firstName', 'First Name')}
+                                    </label>
+                                    <TextInput
+                                        id="firstName"
+                                        name="firstName"
+                                        type="text"
+                                        value={firstName}
+                                        onChange={(e) =>
+                                            handleFirstNameChange(e.target.value)
+                                        }
+                                        placeholder={t('profile.firstName', 'First Name')}
+                                        disabled={!isProfileEditing}
+                                    />
+                                </div>
+
+                                <div className={styles.fieldGroup}>
+                                    <label htmlFor="lastName" className={styles.label}>
+                                        {t('profile.lastName', 'Last Name')}
+                                    </label>
+                                    <TextInput
+                                        id="lastName"
+                                        name="lastName"
+                                        type="text"
+                                        value={lastName}
+                                        onChange={(e) =>
+                                            handleLastNameChange(e.target.value)
+                                        }
+                                        placeholder={t('profile.lastName', 'Last Name')}
+                                        disabled={!isProfileEditing}
+                                    />
+                                </div>
+                            </div>
+
+                            <div className={styles.fieldGroup}>
+                                <label htmlFor="email" className={styles.label}>
+                                    {t('profile.email', 'Email')}
+                                </label>
+                                <TextInput
+                                    id="email"
+                                    name="email"
+                                    type="email"
+                                    value={currentUser.email || ''}
+                                    placeholder={t('profile.email', 'Email')}
+                                    disabled={true}
+                                />
+                            </div>
+
+                            <div className={styles.fieldGroup}>
+                                <label htmlFor="countryCode" className={styles.label}>
+                                    {t('profile.country', 'Country')}
+                                </label>
+                                <SelectInput
+                                    id="countryCode"
+                                    name="countryCode"
+                                    options={countriesList}
+                                    value={countryCode}
+                                    onChange={handleCountryChange}
+                                    placeholder={t('profile.country', 'Country')}
+                                    emptyText={t('common.noResults', 'No results found')}
+                                    disabled={!isProfileEditing}
+                                />
+                            </div>
+
+                            {(validationError || userError) && (
+                                <p className={styles.errorMessage} role="alert">
+                                    {validationError ||
+                                        mapUserApiError(userError, t, 'general')}
+                                </p>
+                            )}
+
+                            <div className={styles.actionsRow}>
+                                <ToggleSwitch
+                                    value={isProfileEditing}
+                                    onToggle={handleToggleEdit}
+                                    label={t('profile.editProfile', 'Edit Profile')}
+                                />
+
+                                {isProfileEditing && (
+                                    <PrimaryButton
+                                        htmlType="button"
+                                        color="violet"
+                                        rounded
+                                        additionalClasses={styles.changeButton}
+                                        onClick={handleSave}
+                                        data-testid="profile-change-button"
+                                    >
+                                        {t('profile.changeButton', 'Change')}
+                                    </PrimaryButton>
+                                )}
+                            </div>
+                        </div>
+
+                        <div className={styles.deleteSection}>
+                            <button
+                                type="button"
+                                className={styles.deleteAccountButton}
+                                onClick={() => setIsDeleteModalOpen(true)}
+                                data-testid="delete-account-button"
+                            >
+                                {t('profile.deleteAccount', 'DELETE ACCOUNT')}
+                            </button>
+                        </div>
+                    </div>
                 </div>
 
-                <div className={styles.formColumn}>
-                    <h1 className={styles.title}>
-                        {t('profile.title', 'Your Profile')}
-                    </h1>
-
-                    <div className={styles.profileForm}>
-                        <div className={styles.namesRow}>
-                            <div className={styles.fieldGroup}>
-                                <label htmlFor="firstName" className={styles.label}>
-                                    {t('profile.firstName', 'First Name')}
-                                </label>
-                                <TextInput
-                                    id="firstName"
-                                    name="firstName"
-                                    type="text"
-                                    value={firstName}
-                                    onChange={(e) =>
-                                        handleFirstNameChange(e.target.value)
-                                    }
-                                    placeholder={t('profile.firstName', 'First Name')}
-                                    disabled={!isProfileEditing}
-                                />
-                            </div>
-
-                            <div className={styles.fieldGroup}>
-                                <label htmlFor="lastName" className={styles.label}>
-                                    {t('profile.lastName', 'Last Name')}
-                                </label>
-                                <TextInput
-                                    id="lastName"
-                                    name="lastName"
-                                    type="text"
-                                    value={lastName}
-                                    onChange={(e) =>
-                                        handleLastNameChange(e.target.value)
-                                    }
-                                    placeholder={t('profile.lastName', 'Last Name')}
-                                    disabled={!isProfileEditing}
-                                />
-                            </div>
-                        </div>
-
-                        <div className={styles.fieldGroup}>
-                            <label htmlFor="email" className={styles.label}>
-                                {t('profile.email', 'Email')}
-                            </label>
-                            <TextInput
-                                id="email"
-                                name="email"
-                                type="email"
-                                value={currentUser.email || ''}
-                                placeholder={t('profile.email', 'Email')}
-                                disabled={true}
-                            />
-                        </div>
-
-                        <div className={styles.fieldGroup}>
-                            <label htmlFor="countryCode" className={styles.label}>
-                                {t('profile.country', 'Country')}
-                            </label>
-                            <SelectInput
-                                id="countryCode"
-                                name="countryCode"
-                                options={countriesList}
-                                value={countryCode}
-                                onChange={handleCountryChange}
-                                placeholder={t('profile.country', 'Country')}
-                                emptyText={t('common.noResults', 'No results found')}
-                                disabled={!isProfileEditing}
-                            />
-                        </div>
-
-                        {(validationError || userError) && (
-                            <p className={styles.errorMessage} role="alert">
-                                {validationError ||
-                                    mapUserApiError(userError, t, 'general')}
-                            </p>
-                        )}
-
-                        <div className={styles.actionsRow}>
-                            <ToggleSwitch
-                                value={isProfileEditing}
-                                onToggle={handleToggleEdit}
-                                label={t('profile.editProfile', 'Edit Profile')}
-                            />
-
-                            {isProfileEditing && (
-                                <PrimaryButton
-                                    htmlType="button"
-                                    color="violet"
-                                    rounded
-                                    additionalClasses={styles.changeButton}
-                                    onClick={handleSave}
-                                    data-testid="profile-change-button"
-                                >
-                                    {t('profile.changeButton', 'Change')}
-                                </PrimaryButton>
-                            )}
-                        </div>
-                    </div>
-
-                    <div className={styles.deleteSection}>
-                        <button
-                            type="button"
-                            className={styles.deleteAccountButton}
-                            onClick={() => setIsDeleteModalOpen(true)}
-                            data-testid="delete-account-button"
-                        >
-                            {t('profile.deleteAccount', 'DELETE ACCOUNT')}
-                        </button>
-                    </div>
+                <div className={styles.consentsSection}>
+                    <ConsentsCenter role={currentUser.role} />
                 </div>
             </main>
             <Footer />

@@ -1,3 +1,8 @@
+export const Consents = {
+    my: "/api/consents/my",
+    withdraw: "/api/consents",
+} as const;
+
 export const Footer = {
     conditionTerms: "/cdn/legal/terms-of-use/SeniorVigour_Terms_of_Use_en.pdf",
     facebook: "https://www.facebook.com/profile.php?id=61582492078947",
@@ -65,6 +70,7 @@ export const User = {
 } as const;
 
 export const constantsUrls = {
+    Consents,
     Footer,
     LandingPage,
     Legal,

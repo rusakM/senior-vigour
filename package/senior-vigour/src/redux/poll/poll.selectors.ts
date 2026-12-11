@@ -2,6 +2,7 @@ import { createSelector } from 'reselect';
 import type { RootState } from '../store.types';
 import type { IPollState } from './poll.types';
 import type { IPlayerPoll, IQuestion, ISeniorDetails } from '../../types/poll';
+import type { ConsentSummaryItem } from '../../types/rodo.contract';
 
 const selectPollState = (state: RootState): IPollState => state.poll;
 
@@ -63,4 +64,29 @@ export const selectIsSubmittingAnswer = createSelector(
 export const selectPollError = createSelector(
     [selectPollState],
     (poll): string | null => poll.error
+);
+
+export const selectMyConsents = createSelector(
+    [selectPollState],
+    (poll): ConsentSummaryItem[] => poll.myConsents
+);
+
+export const selectIsFetchingConsents = createSelector(
+    [selectPollState],
+    (poll): boolean => poll.isFetchingConsents
+);
+
+export const selectIsWithdrawingConsent = createSelector(
+    [selectPollState],
+    (poll): boolean => poll.isWithdrawingConsent
+);
+
+export const selectConsentError = createSelector(
+    [selectPollState],
+    (poll): string | null => poll.consentError
+);
+
+export const selectLastWithdrawnConsentId = createSelector(
+    [selectPollState],
+    (poll): string | null => poll.lastWithdrawnConsentId
 );

@@ -1,6 +1,7 @@
 import type { UnknownAction } from '@reduxjs/toolkit';
 import { type IPollState, PollActionTypes } from './poll.types';
 import type { IPlayerPoll, IQuestion, ISeniorDetails } from '../../types/poll';
+import type { ConsentSummaryItem } from '../../types/rodo.contract';
 
 export const INITIAL_STATE: IPollState = {
     questions: [],
@@ -14,6 +15,11 @@ export const INITIAL_STATE: IPollState = {
     isStartingPoll: false,
     isSubmittingAnswer: false,
     error: null,
+    myConsents: [],
+    isFetchingConsents: false,
+    isWithdrawingConsent: false,
+    consentError: null,
+    lastWithdrawnConsentId: null,
 };
 
 const pollReducer = (
@@ -123,6 +129,63 @@ const pollReducer = (
                 ...state,
                 isSubmittingAnswer: false,
                 error: action.payload as string,
+            };
+        case PollActionTypes.FETCH_MY_CONSENTS_START:
+            return {
+                ...state,
+                isFetchingConsents: true,
+                consentError: null,
+            };
+        case PollActionTypes.FETCH_MY_CONSENTS_SUCCESS:
+            return {
+                ...state,
+                isFetchingConsents: false,
+                myConsents: action.payload as ConsentSummaryItem[],
+                consentError: null,
+            };
+        case PollActionTypes.FETCH_MY_CONSENTS_FAILURE:
+            return {
+                ...state,
+                isFetchingConsents: false,
+                consentError: action.payload as string,
+            };
+        case PollActionTypes.WITHDRAW_CONSENT_START:
+            return {
+                ...state,
+                isWithdrawingConsent: true,
+                consentError: null,
+                lastWithdrawnConsentId: null,
+            };
+        case PollActionTypes.WITHDRAW_CONSENT_SUCCESS: {
+            const updatedItem = action.payload as ConsentSummaryItem;
+            return {
+                ...state,
+                isWithdrawingConsent: false,
+                myConsents: state.myConsents.map((item) =>
+                    item.id === updatedItem.id ? updatedItem : item
+                ),
+                playerPolls: state.playerPolls.filter(
+                    (poll) => poll._id !== updatedItem.pollId
+                ),
+                activePoll:
+                    state.activePoll?._id === updatedItem.pollId
+                        ? null
+                        : state.activePoll,
+                consentError: null,
+                lastWithdrawnConsentId: updatedItem.id,
+            };
+        }
+        case PollActionTypes.WITHDRAW_CONSENT_FAILURE:
+            return {
+                ...state,
+                isWithdrawingConsent: false,
+                consentError: action.payload as string,
+            };
+        case PollActionTypes.CLEAR_CONSENT_FEEDBACK:
+            return {
+                ...state,
+                consentError: null,
+                lastWithdrawnConsentId: null,
             };
         case PollActionTypes.SET_SENIOR_DETAILS:
             return {

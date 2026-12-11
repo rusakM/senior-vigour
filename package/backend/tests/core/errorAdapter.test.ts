@@ -87,6 +87,31 @@ describe('errorAdapter', () => {
             expect(error.httpCode).toBe(400);
             expect(error.message).toBe('Consent has been withdrawn or is no longer active.');
         });
+
+        it('should create an ApiError for CONSENT_NOT_FOUND', () => {
+            const error = Poll.createError(Poll.ErrorsEnum.CONSENT_NOT_FOUND);
+            expect(error).toBeInstanceOf(ApiError);
+            expect(error.httpCode).toBe(404);
+            expect(error.message).toBe('Consent record not found.');
+        });
+
+        it('should create an ApiError for CONSENT_ALREADY_WITHDRAWN', () => {
+            const error = Poll.createError(Poll.ErrorsEnum.CONSENT_ALREADY_WITHDRAWN);
+            expect(error).toBeInstanceOf(ApiError);
+            expect(error.httpCode).toBe(409);
+            expect(error.message).toBe('Consent has already been withdrawn.');
+        });
+
+        it('should create an ApiError for EDUCATOR_WITHDRAWAL_DECLARATION_REQUIRED', () => {
+            const error = Poll.createError(
+                Poll.ErrorsEnum.EDUCATOR_WITHDRAWAL_DECLARATION_REQUIRED
+            );
+            expect(error).toBeInstanceOf(ApiError);
+            expect(error.httpCode).toBe(400);
+            expect(error.message).toBe(
+                'Educator confirmation of senior withdrawal request is required.'
+            );
+        });
     });
 
     describe('Services.createError', () => {

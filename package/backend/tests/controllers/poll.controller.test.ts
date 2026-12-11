@@ -7,12 +7,16 @@ import {
     getPlayerPolls,
     getPlayerPoll,
     sendAnswer,
+    getMyConsents,
+    withdrawConsent,
     default as setupPoll,
 } from '../../src/controllers/poll.controller';
 import {
     validateGetQuestion,
     validateStartPoll,
     validateSendAnswer,
+    validateGetMyConsents,
+    validateWithdrawConsent,
 } from '../../src/middlewares/validators/poll';
 import { playerPollService, questionService } from '../../src/services';
 import { ConstantsCourse, ConstantsGlobal } from '../../src/core/constants';
@@ -751,10 +755,214 @@ describe('poll.controller', () => {
             expect(() => validateSendAnswer(req, res, next)).toThrowError(ApiError);
             expect(next).not.toHaveBeenCalled();
         });
+
+        it('validateGetMyConsents should normalize req.query.query and allow empty/optional query', () => {
+            const next1 = vi.fn() as NextFunction;
+            const { req: req1, res: res1 } = createMockReqRes({
+                query: { query: '  Kowalska  ' } as any,
+            });
+            validateGetMyConsents(req1, res1, next1);
+            expect(next1).toHaveBeenCalled();
+            expect(req1.query.query).toBe('Kowalska');
+
+            const next2 = vi.fn() as NextFunction;
+            const { req: req2, res: res2 } = createMockReqRes({
+                query: { query: '' } as any,
+            });
+            validateGetMyConsents(req2, res2, next2);
+            expect(next2).toHaveBeenCalled();
+
+            const next3 = vi.fn() as NextFunction;
+            const { req: req3, res: res3 } = createMockReqRes({
+                query: { query: 'a'.repeat(101) } as any,
+            });
+            try {
+                validateGetMyConsents(req3, res3, next3);
+                expect.unreachable('Expected VALIDATION_ERROR');
+            } catch (error) {
+                expect(error).toBeInstanceOf(ApiError);
+                expect((error as ApiError).name).toBe('VALIDATION_ERROR');
+            }
+            expect(next3).not.toHaveBeenCalled();
+        });
+
+        it('validateWithdrawConsent should validate consentId and body and reject status re-toggle attempts', () => {
+            const nextValid = vi.fn() as NextFunction;
+            const { req: validReq, res: validRes } = createMockReqRes({
+                params: {
+                    consentId: ' poll-1 ',
+                    userId: 'senior-1',
+                    role: ConstantsGlobal.Account.ROLES_ENUM.SENIOR,
+                } as any,
+                body: { confirmWithdrawal: true },
+            });
+            validateWithdrawConsent(validReq, validRes, nextValid);
+            expect(nextValid).toHaveBeenCalled();
+            expect(validReq.params.consentId).toBe('poll-1');
+
+            const invalidCases = [
+                {
+                    params: { consentId: '   ', userId: 'senior-1' },
+                    body: { confirmWithdrawal: true },
+                },
+                {
+                    params: { consentId: 'poll-1', userId: 'senior-1' },
+                    body: { confirmWithdrawal: false },
+                },
+                {
+                    params: { consentId: 'poll-1', userId: 'senior-1' },
+                    body: {},
+                },
+                {
+                    params: { consentId: 'poll-1', userId: 'senior-1' },
+                    body: { confirmWithdrawal: true, status: ConsentStatusEnum.GRANTED },
+                },
+            ];
+
+            for (const testCase of invalidCases) {
+                const { req, res } = createMockReqRes({
+                    params: testCase.params as any,
+                    body: testCase.body,
+                });
+                const next = vi.fn() as NextFunction;
+
+                try {
+                    validateWithdrawConsent(req, res, next);
+                    expect.unreachable('Expected VALIDATION_ERROR');
+                } catch (error) {
+                    expect(error).toBeInstanceOf(ApiError);
+                    expect((error as ApiError).name).toBe('VALIDATION_ERROR');
+                }
+                expect(next).not.toHaveBeenCalled();
+            }
+        });
+    });
+
+    describe('getMyConsents', () => {
+        it('should return 200 with consent summaries for authenticated user and trimmed query', async () => {
+            const summaries = [
+                {
+                    id: 'poll-1',
+                    pollId: 'poll-1',
+                    surveyDate: '2026-12-10T10:00:00.000Z',
+                    grantedAt: '2026-12-10T10:00:00.000Z',
+                    status: ConsentStatusEnum.GRANTED,
+                    method: ConsentMethodEnum.EDUCATOR_ORAL_CONFIRMATION,
+                    language: 'pl',
+                    subjectDisplayName: 'Anna Kowalska',
+                },
+            ];
+
+            const spy = vi
+                .spyOn(playerPollService.Helpers, 'getMyConsents')
+                .mockResolvedValue(summaries);
+
+            const { req, res } = createMockReqRes({
+                params: {
+                    userId: 'mentor-1',
+                    role: ConstantsGlobal.Account.ROLES_ENUM.MENTOR,
+                } as any,
+                query: { query: ' Anna ' } as any,
+            });
+
+            await getMyConsents(req, res);
+
+            expect(spy).toHaveBeenCalledWith(
+                'mentor-1',
+                ConstantsGlobal.Account.ROLES_ENUM.MENTOR,
+                'Anna'
+            );
+            expect(res.status).toHaveBeenCalledWith(200);
+            expect(res.json).toHaveBeenCalledWith(summaries);
+        });
+    });
+
+    describe('withdrawConsent', () => {
+        it('should withdraw consent, wipe health data, and hide poll from subsequent getPlayerPolls and getPlayerPoll', async () => {
+            let storedPoll: playerPollService.Model.IPlayerPoll = {
+                _id: 'poll-senior-1',
+                playerId: 'senior-1',
+                firstName: 'Jan',
+                lastName: 'Nowak',
+                consentStatus: ConsentStatusEnum.GRANTED,
+                consentMethod: ConsentMethodEnum.SENIOR_SELF_CHECKBOX,
+                consentLanguage: 'pl',
+                consentGrantedAt: '2026-12-10T10:00:00.000Z',
+                createdAt: '2026-12-10T10:00:00.000Z',
+                status: ConstantsCourse.Game.STATUS_ENUM.FINISHED,
+                answers: [{ questionNumber: 1, points: 1, response: '1' }],
+                categoryScores: [
+                    { category: ConstantsCourse.Module.CATEGORY.MENTAL_HEALTH, points: 1 },
+                ],
+                score: 1,
+            };
+
+            vi.spyOn(playerPollService.DB.Find, 'byId').mockImplementation(
+                async (id: string) => (id === 'poll-senior-1' ? storedPoll : null)
+            );
+            vi.spyOn(playerPollService.DB.Find, 'byQuery').mockImplementation(
+                async () => [storedPoll]
+            );
+            vi.spyOn(playerPollService.DB, 'update').mockImplementation(
+                async (_id, payload) => {
+                    storedPoll = { ...storedPoll, ...payload };
+                    return storedPoll;
+                }
+            );
+
+            const { req: withdrawReq, res: withdrawRes } = createMockReqRes({
+                params: {
+                    consentId: 'poll-senior-1',
+                    userId: 'senior-1',
+                    role: ConstantsGlobal.Account.ROLES_ENUM.SENIOR,
+                } as any,
+                body: { confirmWithdrawal: true },
+            });
+
+            await withdrawConsent(withdrawReq, withdrawRes);
+
+            expect(withdrawRes.status).toHaveBeenCalledWith(200);
+            expect(withdrawRes.json).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    id: 'poll-senior-1',
+                    status: ConsentStatusEnum.WITHDRAWN,
+                    withdrawalChannel: 'SELF_UI',
+                })
+            );
+            expect(storedPoll.answers).toEqual([]);
+            expect(storedPoll.categoryScores).toEqual([]);
+            expect(storedPoll.score).toBe(0);
+
+            const { req: listReq, res: listRes } = createMockReqRes({
+                params: {
+                    userId: 'senior-1',
+                    role: ConstantsGlobal.Account.ROLES_ENUM.SENIOR,
+                } as any,
+            });
+            await getPlayerPolls(listReq, listRes);
+            expect(listRes.status).toHaveBeenCalledWith(200);
+            expect(listRes.json).toHaveBeenCalledWith([]);
+
+            const { req: detailReq, res: detailRes } = createMockReqRes({
+                params: {
+                    playerPollId: 'poll-senior-1',
+                    userId: 'senior-1',
+                    role: ConstantsGlobal.Account.ROLES_ENUM.SENIOR,
+                } as any,
+            });
+            await getPlayerPoll(detailReq, detailRes);
+            expect(detailRes.status).toHaveBeenCalledWith(404);
+            expect(detailRes.json).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    name: 'PLAYER_POLL_NOT_FOUND',
+                    success: false,
+                })
+            );
+        });
     });
 
     describe('setupPoll router', () => {
-        it('should register GET and POST poll endpoints on router', () => {
+        it('should register GET and POST poll and consent endpoints on router', () => {
             const router = {
                 get: vi.fn(),
                 post: vi.fn(),
@@ -762,8 +970,8 @@ describe('poll.controller', () => {
 
             setupPoll(router);
 
-            expect(router.get).toHaveBeenCalledTimes(4);
-            expect(router.post).toHaveBeenCalledTimes(2);
+            expect(router.get).toHaveBeenCalledTimes(5);
+            expect(router.post).toHaveBeenCalledTimes(3);
         });
     });
 });

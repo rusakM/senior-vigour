@@ -12,6 +12,8 @@ import {
     validateGetQuestion,
     validateStartPoll,
     validateSendAnswer,
+    validateGetMyConsents,
+    validateWithdrawConsent,
 } from '../middlewares/validators/poll';
 import { useRequestTime } from '../middlewares/requestTime';
 
@@ -61,13 +63,13 @@ export async function getPlayerPolls(req: Request, res: Response) {
     const conditions =
         role === ConstantsGlobal.Account.ROLES_ENUM.MENTOR
             ? {
-                  status: ConstantsCourse.Game.STATUS_ENUM.FINISHED,
-                  $or: [{ mentorId: userId }, { playerId: userId }],
-              }
+                status: ConstantsCourse.Game.STATUS_ENUM.FINISHED,
+                $or: [{ mentorId: userId }, { playerId: userId }],
+            }
             : {
-                  status: ConstantsCourse.Game.STATUS_ENUM.FINISHED,
-                  playerId: userId,
-              };
+                status: ConstantsCourse.Game.STATUS_ENUM.FINISHED,
+                playerId: userId,
+            };
 
     const polls = ((await playerPollService.DB.Find.byQuery(conditions)) ?? []).filter(
         (poll) =>
@@ -140,6 +142,35 @@ export async function sendAnswer(req: Request, res: Response) {
     return appResponse.prepareJsonResponse(res, updatedPoll);
 }
 
+export async function getMyConsents(req: Request, res: Response) {
+    const userId = req.params.userId?.toString();
+    const role = req.params.role as ConstantsGlobal.Account.ROLES_ENUM;
+    const query =
+        typeof req.query?.query === 'string' ? req.query.query.trim() : undefined;
+
+    const consents = await playerPollService.Helpers.getMyConsents(userId, role, query);
+
+    return appResponse.prepareJsonResponse(res, consents);
+}
+
+export async function withdrawConsent(req: Request, res: Response) {
+    const consentId = req.params.consentId?.toString();
+    const userId = req.params.userId?.toString();
+    const role = req.params.role as ConstantsGlobal.Account.ROLES_ENUM;
+    const { educatorReceivedRequest } = (req.body ?? {}) as {
+        educatorReceivedRequest?: boolean;
+    };
+
+    const consent = await playerPollService.Helpers.withdrawConsent({
+        consentId,
+        userId,
+        role,
+        educatorReceivedRequest,
+    });
+
+    return appResponse.prepareJsonResponse(res, consent);
+}
+
 export default function setup(router: Router) {
     router.get(
         appRoute.getMap().poll.getQuestions,
@@ -181,5 +212,19 @@ export default function setup(router: Router) {
         useRequestTime,
         validateSendAnswer,
         sendAnswer
+    );
+
+    router.get(
+        appRoute.getMap().consents.getMy,
+        security.validateAuthenticatedRequest,
+        validateGetMyConsents,
+        getMyConsents
+    );
+
+    router.post(
+        appRoute.getMap().consents.withdraw,
+        security.validateAuthenticatedRequest,
+        validateWithdrawConsent,
+        withdrawConsent
     );
 }

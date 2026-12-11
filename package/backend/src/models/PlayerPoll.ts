@@ -6,6 +6,7 @@ import {
     ConsentMethodEnum,
     ConsentStatus,
     ConsentStatusEnum,
+    ConsentSummaryItem,
     SurveyConsentSubmissionPayload,
 } from '../shared/rodo.contract';
 import { SchemasGlobal } from '.';
@@ -32,6 +33,7 @@ export interface IPlayerPollBasic {
     consentLanguage?: string;
     consentMethod?: ConsentMethod;
     consentStatus?: ConsentStatus;
+    consentWithdrawnAt?: string;
     firstName: string;
     lastName: string;
     mentorId?: string;
@@ -39,6 +41,7 @@ export interface IPlayerPollBasic {
     playerId: string;
     score?: number;
     status: ConstantsCourse.Game.STATUS_ENUM;
+    withdrawalChannel?: ConsentSummaryItem['withdrawalChannel'];
 }
 
 export interface IPlayerPoll extends IPlayerPollBasic, SchemasGlobal.Schemas.IDocument {}
@@ -94,6 +97,9 @@ const PlayerPollSchema = new Schema<IDBPlayerPoll>(
             type: String,
             enum: Object.values(ConsentStatusEnum),
         },
+        consentWithdrawnAt: {
+            type: String,
+        },
         firstName: {
             type: String,
             required: true,
@@ -121,6 +127,10 @@ const PlayerPollSchema = new Schema<IDBPlayerPoll>(
             required: true,
             enum: Object.values(ConstantsCourse.Game.STATUS_ENUM),
             default: ConstantsCourse.Game.STATUS_ENUM.STARTED,
+        },
+        withdrawalChannel: {
+            type: String,
+            enum: ['SELF_UI', 'EDUCATOR_UI', 'ADMIN_EMAIL'],
         },
     },
     SchemasGlobal.Options.dbSchema

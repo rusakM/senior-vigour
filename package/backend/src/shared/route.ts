@@ -64,6 +64,10 @@ export namespace appRoute {
                 getPlayerPoll: `${servicesPrefix.api}/poll/:playerPollId`,
                 sendAnswer: `${servicesPrefix.api}/poll/:playerPollId/answer`,
             },
+            consents: {
+                getMy: `${servicesPrefix.api}/consents/my`,
+                withdraw: `${servicesPrefix.api}/consents/:consentId/withdraw`,
+            },
         };
     }
 }

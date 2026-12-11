@@ -858,4 +858,481 @@ describe('playerPoll.service', () => {
             expect(updateSpy).not.toHaveBeenCalled();
         });
     });
+
+    describe('Helpers.getMyConsents', () => {
+        it('should return only SENIOR own consented polls sorted descending and strip all health fields', async () => {
+            const olderSeniorPoll: Model.IPlayerPoll = {
+                _id: 'poll-1',
+                playerId: 'senior-1',
+                firstName: 'Jan',
+                lastName: 'Nowak',
+                consentStatus: ConsentStatusEnum.GRANTED,
+                consentMethod: ConsentMethodEnum.SENIOR_SELF_CHECKBOX,
+                consentLanguage: 'pl',
+                consentGrantedAt: '2026-12-01T10:00:00.000Z',
+                createdAt: '2026-12-01T10:00:00.000Z',
+                status: ConstantsCourse.Game.STATUS_ENUM.FINISHED,
+                answers: [{ questionNumber: 1, points: 1, response: '1' }],
+                categoryScores: [
+                    { category: ConstantsCourse.Module.CATEGORY.MENTAL_HEALTH, points: 1 },
+                ],
+                score: 1,
+            };
+            const newerSeniorPoll: Model.IPlayerPoll = {
+                _id: 'poll-2',
+                playerId: 'senior-1',
+                firstName: 'Jan',
+                lastName: 'Nowak',
+                consentStatus: ConsentStatusEnum.WITHDRAWN,
+                consentMethod: ConsentMethodEnum.SENIOR_SELF_CHECKBOX,
+                consentLanguage: 'en',
+                consentGrantedAt: '2026-12-05T12:00:00.000Z',
+                consentWithdrawnAt: '2026-12-06T08:00:00.000Z',
+                withdrawalChannel: 'SELF_UI',
+                createdAt: '2026-12-05T12:00:00.000Z',
+                status: ConstantsCourse.Game.STATUS_ENUM.FINISHED,
+                answers: [],
+                categoryScores: [],
+                score: 0,
+            };
+            const legacyNoConsentPoll: Model.IPlayerPoll = {
+                _id: 'poll-legacy',
+                playerId: 'senior-1',
+                firstName: 'Jan',
+                lastName: 'Nowak',
+                status: ConstantsCourse.Game.STATUS_ENUM.FINISHED,
+                score: 5,
+            };
+            const mentorPollLeaked: Model.IPlayerPoll = {
+                _id: 'poll-mentor-leaked',
+                playerId: 'senior-1',
+                mentorId: 'mentor-1',
+                firstName: 'Jan',
+                lastName: 'Nowak',
+                consentStatus: ConsentStatusEnum.GRANTED,
+                consentMethod: ConsentMethodEnum.EDUCATOR_ORAL_CONFIRMATION,
+                consentLanguage: 'pl',
+                consentGrantedAt: '2026-12-08T10:00:00.000Z',
+                status: ConstantsCourse.Game.STATUS_ENUM.FINISHED,
+                score: 4,
+            };
+            const otherSeniorLeaked: Model.IPlayerPoll = {
+                _id: 'poll-other-senior',
+                playerId: 'senior-2',
+                firstName: 'Maria',
+                lastName: 'Zielińska',
+                consentStatus: ConsentStatusEnum.GRANTED,
+                consentMethod: ConsentMethodEnum.SENIOR_SELF_CHECKBOX,
+                consentLanguage: 'pl',
+                consentGrantedAt: '2026-12-09T10:00:00.000Z',
+                status: ConstantsCourse.Game.STATUS_ENUM.FINISHED,
+                score: 3,
+            };
+
+            const byQuerySpy = vi
+                .spyOn(DB.Find, 'byQuery')
+                .mockResolvedValue([
+                    olderSeniorPoll,
+                    newerSeniorPoll,
+                    legacyNoConsentPoll,
+                    mentorPollLeaked,
+                    otherSeniorLeaked,
+                ]);
+
+            const results = await Helpers.getMyConsents(
+                'senior-1',
+                ConstantsGlobal.Account.ROLES_ENUM.SENIOR
+            );
+
+            expect(byQuerySpy).toHaveBeenCalledWith({ playerId: 'senior-1' });
+            expect(results).toHaveLength(2);
+            expect(results[0]).toEqual({
+                id: 'poll-2',
+                pollId: 'poll-2',
+                surveyDate: '2026-12-05T12:00:00.000Z',
+                grantedAt: '2026-12-05T12:00:00.000Z',
+                withdrawnAt: '2026-12-06T08:00:00.000Z',
+                status: ConsentStatusEnum.WITHDRAWN,
+                method: ConsentMethodEnum.SENIOR_SELF_CHECKBOX,
+                language: 'en',
+                withdrawalChannel: 'SELF_UI',
+            });
+            expect(results[1]).toEqual({
+                id: 'poll-1',
+                pollId: 'poll-1',
+                surveyDate: '2026-12-01T10:00:00.000Z',
+                grantedAt: '2026-12-01T10:00:00.000Z',
+                status: ConsentStatusEnum.GRANTED,
+                method: ConsentMethodEnum.SENIOR_SELF_CHECKBOX,
+                language: 'pl',
+            });
+
+            for (const item of results) {
+                expect(item).not.toHaveProperty('answers');
+                expect(item).not.toHaveProperty('categoryScores');
+                expect(item).not.toHaveProperty('score');
+            }
+        });
+
+        it('should return MENTOR consented polls with subjectDisplayName, support search by ID/name/paperDocumentReference, and enforce IDOR isolation', async () => {
+            const pollAnna: Model.IPlayerPoll = {
+                _id: 'poll-anna-123',
+                playerId: 'mentor-1',
+                mentorId: 'mentor-1',
+                firstName: 'Anna',
+                lastName: 'Kowalska',
+                consentStatus: ConsentStatusEnum.GRANTED,
+                consentMethod: ConsentMethodEnum.EDUCATOR_PAPER_STATEMENT,
+                consentLanguage: 'pl',
+                consentGrantedAt: '2026-12-10T10:00:00.000Z',
+                paperDocumentReference: 'ARC-2026-77',
+                status: ConstantsCourse.Game.STATUS_ENUM.FINISHED,
+                answers: [{ questionNumber: 1, points: 1, response: '1' }],
+                categoryScores: [
+                    { category: ConstantsCourse.Module.CATEGORY.ECOLOGY, points: 1 },
+                ],
+                score: 1,
+            };
+            const pollMarek: Model.IPlayerPoll = {
+                _id: 'poll-marek-456',
+                playerId: 'mentor-1',
+                mentorId: 'mentor-1',
+                firstName: 'Marek',
+                lastName: 'Wiśniewski',
+                consentStatus: ConsentStatusEnum.GRANTED,
+                consentMethod: ConsentMethodEnum.EDUCATOR_ORAL_CONFIRMATION,
+                consentLanguage: 'pl',
+                consentGrantedAt: '2026-12-11T10:00:00.000Z',
+                status: ConstantsCourse.Game.STATUS_ENUM.STARTED,
+                answers: [],
+                categoryScores: [],
+                score: 0,
+            };
+            const otherMentorPoll: Model.IPlayerPoll = {
+                _id: 'poll-other-mentor',
+                playerId: 'mentor-2',
+                mentorId: 'mentor-2',
+                firstName: 'Anna',
+                lastName: 'Obca',
+                consentStatus: ConsentStatusEnum.GRANTED,
+                consentMethod: ConsentMethodEnum.EDUCATOR_ORAL_CONFIRMATION,
+                consentLanguage: 'pl',
+                consentGrantedAt: '2026-12-11T12:00:00.000Z',
+                status: ConstantsCourse.Game.STATUS_ENUM.FINISHED,
+                score: 6,
+            };
+
+            const byQuerySpy = vi
+                .spyOn(DB.Find, 'byQuery')
+                .mockResolvedValue([pollAnna, pollMarek, otherMentorPoll]);
+
+            const allMentor = await Helpers.getMyConsents(
+                'mentor-1',
+                ConstantsGlobal.Account.ROLES_ENUM.MENTOR
+            );
+            expect(byQuerySpy).toHaveBeenCalledWith({
+                $or: [{ mentorId: 'mentor-1' }, { playerId: 'mentor-1' }],
+            });
+            expect(allMentor.map((i) => i.id)).toEqual(['poll-marek-456', 'poll-anna-123']);
+            expect(allMentor[1]).toMatchObject({
+                id: 'poll-anna-123',
+                subjectDisplayName: 'Anna Kowalska',
+                paperDocumentReference: 'ARC-2026-77',
+            });
+            for (const item of allMentor) {
+                expect(item).not.toHaveProperty('answers');
+                expect(item).not.toHaveProperty('categoryScores');
+                expect(item).not.toHaveProperty('score');
+            }
+
+            const byName = await Helpers.getMyConsents(
+                'mentor-1',
+                ConstantsGlobal.Account.ROLES_ENUM.MENTOR,
+                'kowalska'
+            );
+            expect(byName.map((i) => i.id)).toEqual(['poll-anna-123']);
+
+            const byPaperRef = await Helpers.getMyConsents(
+                'mentor-1',
+                ConstantsGlobal.Account.ROLES_ENUM.MENTOR,
+                'arc-2026-77'
+            );
+            expect(byPaperRef.map((i) => i.id)).toEqual(['poll-anna-123']);
+
+            const byId = await Helpers.getMyConsents(
+                'mentor-1',
+                ConstantsGlobal.Account.ROLES_ENUM.MENTOR,
+                'MAREK-456'
+            );
+            expect(byId.map((i) => i.id)).toEqual(['poll-marek-456']);
+        });
+    });
+
+    describe('Helpers.withdrawConsent', () => {
+        it('should withdraw SENIOR own consent, set SELF_UI and consentWithdrawnAt, wipe health data, and return summary without health fields', async () => {
+            const seniorPoll: Model.IPlayerPoll = {
+                _id: 'poll-senior-1',
+                playerId: 'senior-1',
+                firstName: 'Jan',
+                lastName: 'Nowak',
+                consentStatus: ConsentStatusEnum.GRANTED,
+                consentMethod: ConsentMethodEnum.SENIOR_SELF_CHECKBOX,
+                consentLanguage: 'pl',
+                consentGrantedAt: '2026-12-10T10:00:00.000Z',
+                createdAt: '2026-12-10T10:00:00.000Z',
+                status: ConstantsCourse.Game.STATUS_ENUM.FINISHED,
+                answers: [{ questionNumber: 1, points: 1, response: '1' }],
+                categoryScores: [
+                    { category: ConstantsCourse.Module.CATEGORY.MENTAL_HEALTH, points: 1 },
+                ],
+                score: 1,
+            };
+
+            vi.spyOn(DB.Find, 'byId').mockResolvedValue(seniorPoll);
+            const updateSpy = vi
+                .spyOn(DB, 'update')
+                .mockImplementation(async (_id, payload) => payload);
+
+            const summary = await Helpers.withdrawConsent({
+                consentId: 'poll-senior-1',
+                userId: 'senior-1',
+                role: ConstantsGlobal.Account.ROLES_ENUM.SENIOR,
+            });
+
+            expect(updateSpy).toHaveBeenCalledTimes(1);
+            const updatedPayload = updateSpy.mock.calls[0][1];
+            expect(updatedPayload).toMatchObject({
+                consentStatus: ConsentStatusEnum.WITHDRAWN,
+                withdrawalChannel: 'SELF_UI',
+                answers: [],
+                categoryScores: [],
+                score: 0,
+                firstName: '',
+                lastName: '',
+            });
+            expect(updatedPayload.consentWithdrawnAt).toMatch(
+                /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/
+            );
+
+            expect(summary).toMatchObject({
+                id: 'poll-senior-1',
+                pollId: 'poll-senior-1',
+                status: ConsentStatusEnum.WITHDRAWN,
+                withdrawalChannel: 'SELF_UI',
+            });
+            expect(summary.withdrawnAt).toBe(updatedPayload.consentWithdrawnAt);
+            expect(summary).not.toHaveProperty('answers');
+            expect(summary).not.toHaveProperty('categoryScores');
+            expect(summary).not.toHaveProperty('score');
+        });
+
+        it('should withdraw MENTOR poll only when educatorReceivedRequest is true, set EDUCATOR_UI, and wipe health data', async () => {
+            const mentorPoll: Model.IPlayerPoll = {
+                _id: 'poll-mentor-1',
+                playerId: 'mentor-1',
+                mentorId: 'mentor-1',
+                firstName: 'Anna',
+                lastName: 'Kowalska',
+                consentStatus: ConsentStatusEnum.GRANTED,
+                consentMethod: ConsentMethodEnum.EDUCATOR_PAPER_STATEMENT,
+                consentLanguage: 'pl',
+                consentGrantedAt: '2026-12-10T10:00:00.000Z',
+                paperDocumentReference: 'FORM-99',
+                status: ConstantsCourse.Game.STATUS_ENUM.FINISHED,
+                answers: [{ questionNumber: 1, points: 1, response: '1' }],
+                categoryScores: [
+                    { category: ConstantsCourse.Module.CATEGORY.NUTRITION, points: 1 },
+                ],
+                score: 1,
+            };
+
+            vi.spyOn(DB.Find, 'byId').mockResolvedValue(mentorPoll);
+            const updateSpy = vi
+                .spyOn(DB, 'update')
+                .mockImplementation(async (_id, payload) => payload);
+
+            const summary = await Helpers.withdrawConsent({
+                consentId: 'poll-mentor-1',
+                userId: 'mentor-1',
+                role: ConstantsGlobal.Account.ROLES_ENUM.MENTOR,
+                educatorReceivedRequest: true,
+            });
+
+            expect(updateSpy).toHaveBeenCalledTimes(1);
+            const updatedPayload = updateSpy.mock.calls[0][1];
+            expect(updatedPayload).toMatchObject({
+                consentStatus: ConsentStatusEnum.WITHDRAWN,
+                withdrawalChannel: 'EDUCATOR_UI',
+                answers: [],
+                categoryScores: [],
+                score: 0,
+                firstName: 'Anna',
+                lastName: 'Kowalska',
+            });
+            expect(summary).toMatchObject({
+                id: 'poll-mentor-1',
+                status: ConsentStatusEnum.WITHDRAWN,
+                withdrawalChannel: 'EDUCATOR_UI',
+                subjectDisplayName: 'Anna Kowalska',
+                paperDocumentReference: 'FORM-99',
+            });
+            expect(summary).not.toHaveProperty('answers');
+            expect(summary).not.toHaveProperty('categoryScores');
+            expect(summary).not.toHaveProperty('score');
+        });
+
+        it('should throw EDUCATOR_WITHDRAWAL_DECLARATION_REQUIRED (400) when MENTOR withdraws without educatorReceivedRequest: true', async () => {
+            const mentorPoll: Model.IPlayerPoll = {
+                _id: 'poll-mentor-1',
+                playerId: 'mentor-1',
+                mentorId: 'mentor-1',
+                firstName: 'Anna',
+                lastName: 'Kowalska',
+                consentStatus: ConsentStatusEnum.GRANTED,
+                consentMethod: ConsentMethodEnum.EDUCATOR_ORAL_CONFIRMATION,
+                consentLanguage: 'pl',
+                consentGrantedAt: '2026-12-10T10:00:00.000Z',
+                status: ConstantsCourse.Game.STATUS_ENUM.FINISHED,
+                answers: [],
+                categoryScores: [],
+                score: 0,
+            };
+
+            vi.spyOn(DB.Find, 'byId').mockResolvedValue(mentorPoll);
+            const updateSpy = vi.spyOn(DB, 'update');
+
+            for (const educatorReceivedRequest of [undefined, false]) {
+                try {
+                    await Helpers.withdrawConsent({
+                        consentId: 'poll-mentor-1',
+                        userId: 'mentor-1',
+                        role: ConstantsGlobal.Account.ROLES_ENUM.MENTOR,
+                        educatorReceivedRequest,
+                    });
+                    expect.unreachable('Expected EDUCATOR_WITHDRAWAL_DECLARATION_REQUIRED');
+                } catch (error) {
+                    expect(error).toBeInstanceOf(ApiError);
+                    expect((error as ApiError).name).toBe(
+                        'EDUCATOR_WITHDRAWAL_DECLARATION_REQUIRED'
+                    );
+                    expect((error as ApiError).httpCode).toBe(400);
+                }
+            }
+
+            expect(updateSpy).not.toHaveBeenCalled();
+        });
+
+        it('should throw CONSENT_ALREADY_WITHDRAWN (409) when consent is already withdrawn', async () => {
+            const alreadyWithdrawnPoll: Model.IPlayerPoll = {
+                _id: 'poll-1',
+                playerId: 'senior-1',
+                firstName: '',
+                lastName: '',
+                consentStatus: ConsentStatusEnum.WITHDRAWN,
+                consentMethod: ConsentMethodEnum.SENIOR_SELF_CHECKBOX,
+                consentLanguage: 'pl',
+                consentGrantedAt: '2026-12-10T10:00:00.000Z',
+                consentWithdrawnAt: '2026-12-10T12:00:00.000Z',
+                withdrawalChannel: 'SELF_UI',
+                status: ConstantsCourse.Game.STATUS_ENUM.FINISHED,
+                answers: [],
+                categoryScores: [],
+                score: 0,
+            };
+
+            vi.spyOn(DB.Find, 'byId').mockResolvedValue(alreadyWithdrawnPoll);
+            const updateSpy = vi.spyOn(DB, 'update');
+
+            try {
+                await Helpers.withdrawConsent({
+                    consentId: 'poll-1',
+                    userId: 'senior-1',
+                    role: ConstantsGlobal.Account.ROLES_ENUM.SENIOR,
+                });
+                expect.unreachable('Expected CONSENT_ALREADY_WITHDRAWN');
+            } catch (error) {
+                expect(error).toBeInstanceOf(ApiError);
+                expect((error as ApiError).name).toBe('CONSENT_ALREADY_WITHDRAWN');
+                expect((error as ApiError).httpCode).toBe(409);
+            }
+
+            expect(updateSpy).not.toHaveBeenCalled();
+        });
+
+        it('should throw CONSENT_NOT_FOUND (404) for missing record, legacy poll without consentStatus, or IDOR attempts', async () => {
+            const updateSpy = vi.spyOn(DB, 'update');
+
+            // Missing poll
+            vi.spyOn(DB.Find, 'byId').mockResolvedValue(null);
+            await expect(
+                Helpers.withdrawConsent({
+                    consentId: 'missing',
+                    userId: 'senior-1',
+                    role: ConstantsGlobal.Account.ROLES_ENUM.SENIOR,
+                })
+            ).rejects.toMatchObject({ name: 'CONSENT_NOT_FOUND', httpCode: 404 });
+
+            // SENIOR trying to withdraw another Senior's poll
+            vi.spyOn(DB.Find, 'byId').mockResolvedValue({
+                _id: 'poll-other-senior',
+                playerId: 'senior-victim',
+                firstName: 'Adam',
+                lastName: 'Kowalski',
+                consentStatus: ConsentStatusEnum.GRANTED,
+                consentMethod: ConsentMethodEnum.SENIOR_SELF_CHECKBOX,
+                consentLanguage: 'pl',
+                status: ConstantsCourse.Game.STATUS_ENUM.FINISHED,
+            });
+            await expect(
+                Helpers.withdrawConsent({
+                    consentId: 'poll-other-senior',
+                    userId: 'senior-attacker',
+                    role: ConstantsGlobal.Account.ROLES_ENUM.SENIOR,
+                })
+            ).rejects.toMatchObject({ name: 'CONSENT_NOT_FOUND', httpCode: 404 });
+
+            // SENIOR trying to withdraw a Mentor's poll
+            vi.spyOn(DB.Find, 'byId').mockResolvedValue({
+                _id: 'poll-mentor-1',
+                playerId: 'senior-1',
+                mentorId: 'mentor-1',
+                firstName: 'Jan',
+                lastName: 'Nowak',
+                consentStatus: ConsentStatusEnum.GRANTED,
+                consentMethod: ConsentMethodEnum.EDUCATOR_ORAL_CONFIRMATION,
+                consentLanguage: 'pl',
+                status: ConstantsCourse.Game.STATUS_ENUM.FINISHED,
+            });
+            await expect(
+                Helpers.withdrawConsent({
+                    consentId: 'poll-mentor-1',
+                    userId: 'senior-1',
+                    role: ConstantsGlobal.Account.ROLES_ENUM.SENIOR,
+                })
+            ).rejects.toMatchObject({ name: 'CONSENT_NOT_FOUND', httpCode: 404 });
+
+            // MENTOR A trying to withdraw MENTOR B's poll
+            vi.spyOn(DB.Find, 'byId').mockResolvedValue({
+                _id: 'poll-mentor-b',
+                playerId: 'mentor-b',
+                mentorId: 'mentor-b',
+                firstName: 'Anna',
+                lastName: 'Kowalska',
+                consentStatus: ConsentStatusEnum.GRANTED,
+                consentMethod: ConsentMethodEnum.EDUCATOR_ORAL_CONFIRMATION,
+                consentLanguage: 'pl',
+                status: ConstantsCourse.Game.STATUS_ENUM.FINISHED,
+            });
+            await expect(
+                Helpers.withdrawConsent({
+                    consentId: 'poll-mentor-b',
+                    userId: 'mentor-a',
+                    role: ConstantsGlobal.Account.ROLES_ENUM.MENTOR,
+                    educatorReceivedRequest: true,
+                })
+            ).rejects.toMatchObject({ name: 'CONSENT_NOT_FOUND', httpCode: 404 });
+
+            expect(updateSpy).not.toHaveBeenCalled();
+        });
+    });
 });

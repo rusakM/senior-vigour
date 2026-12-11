@@ -113,6 +113,9 @@ export namespace Poll {
         SENIOR_DETAILS_REQUIRED,
         CONSENT_REQUIRED,
         CONSENT_WITHDRAWN,
+        CONSENT_NOT_FOUND,
+        CONSENT_ALREADY_WITHDRAWN,
+        EDUCATOR_WITHDRAWAL_DECLARATION_REQUIRED,
     }
 
     export const Poll: { [key: string]: IError } = {
@@ -150,6 +153,24 @@ export namespace Poll {
             name: ErrorsEnum[ErrorsEnum.CONSENT_WITHDRAWN],
             httpCode: 400,
             message: 'Consent has been withdrawn or is no longer active.',
+            type: ErrorTypesEnum[ErrorTypesEnum.Error],
+        },
+        [ErrorsEnum.CONSENT_NOT_FOUND]: {
+            name: ErrorsEnum[ErrorsEnum.CONSENT_NOT_FOUND],
+            httpCode: 404,
+            message: 'Consent record not found.',
+            type: ErrorTypesEnum[ErrorTypesEnum.Error],
+        },
+        [ErrorsEnum.CONSENT_ALREADY_WITHDRAWN]: {
+            name: ErrorsEnum[ErrorsEnum.CONSENT_ALREADY_WITHDRAWN],
+            httpCode: 409,
+            message: 'Consent has already been withdrawn.',
+            type: ErrorTypesEnum[ErrorTypesEnum.Error],
+        },
+        [ErrorsEnum.EDUCATOR_WITHDRAWAL_DECLARATION_REQUIRED]: {
+            name: ErrorsEnum[ErrorsEnum.EDUCATOR_WITHDRAWAL_DECLARATION_REQUIRED],
+            httpCode: 400,
+            message: 'Educator confirmation of senior withdrawal request is required.',
             type: ErrorTypesEnum[ErrorTypesEnum.Error],
         },
     };

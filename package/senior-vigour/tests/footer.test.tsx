@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import Footer from '../src/components/footer/footer';
 import * as legalHelpers from '../src/helpers/legalDocuments.functions';
+import { GDPR_CONTACT_EMAIL } from '../src/types/rodo.contract';
 
 let mockTolgeeLanguage = 'en';
 
@@ -98,6 +99,14 @@ describe('Footer Component', () => {
             'href',
             '/cdn/legal/terms-of-use/SeniorVigour_Terms_of_Use_en.pdf',
         );
+
+        const privacyContactLink = screen.getByTestId('footer-privacy-contact');
+        expect(privacyContactLink).toHaveAttribute('data-a11y-link', 'true');
+        expect(privacyContactLink).toHaveAttribute(
+            'href',
+            `mailto:${GDPR_CONTACT_EMAIL}`,
+        );
+        expect(privacyContactLink).toHaveTextContent(GDPR_CONTACT_EMAIL);
     });
 
     it('interpolates PL CDN URLs when Tolgee language is pl', () => {

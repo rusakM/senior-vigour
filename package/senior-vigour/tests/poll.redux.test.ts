@@ -10,6 +10,8 @@ import {
     fetchPlayerPoll,
     fetchPlayerPolls,
     submitAnswer,
+    fetchMyConsents,
+    withdrawConsent,
 } from '../src/redux/poll/poll.sagas';
 import * as Api from '../src/api/index';
 import type { RootState } from '../src/redux/store.types';
@@ -20,7 +22,11 @@ import {
     QuestionCategoryEnum,
     QuestionTypeEnum,
 } from '../src/types/poll';
-import { ConsentMethodEnum } from '../src/types/rodo.contract';
+import {
+    ConsentMethodEnum,
+    ConsentStatusEnum,
+    type ConsentSummaryItem,
+} from '../src/types/rodo.contract';
 import { constantsUrls } from '../src/helpers/constants';
 
 const mockQuestions: IQuestion[] = [
@@ -53,6 +59,23 @@ const mockActivePoll: IPlayerPoll = {
     answers: [],
     categoryScores: [],
     score: 0,
+};
+
+const mockGrantedConsent: ConsentSummaryItem = {
+    id: 'consent-1',
+    pollId: 'poll-123',
+    surveyDate: '2026-12-01T10:00:00.000Z',
+    grantedAt: '2026-12-01T09:58:00.000Z',
+    status: ConsentStatusEnum.GRANTED,
+    method: ConsentMethodEnum.SENIOR_SELF_CHECKBOX,
+    language: 'pl',
+};
+
+const mockWithdrawnConsent: ConsentSummaryItem = {
+    ...mockGrantedConsent,
+    status: ConsentStatusEnum.WITHDRAWN,
+    withdrawnAt: '2026-12-11T12:00:00.000Z',
+    withdrawalChannel: 'SELF_UI',
 };
 
 describe('Poll Redux Module', () => {
@@ -365,6 +388,81 @@ describe('Poll Redux Module', () => {
             expect(cleared.questions).toEqual(mockQuestions);
             expect(cleared.playerPolls).toEqual([mockActivePoll]);
         });
+
+        it('handles FETCH_MY_CONSENTS_START, SUCCESS, and FAILURE', () => {
+            const loadingState = pollReducer(
+                { ...INITIAL_STATE, consentError: 'Old error' },
+                actions.fetchMyConsentsStart()
+            );
+            expect(loadingState.isFetchingConsents).toBe(true);
+            expect(loadingState.consentError).toBeNull();
+
+            const successState = pollReducer(
+                loadingState,
+                actions.fetchMyConsentsSuccess([mockGrantedConsent])
+            );
+            expect(successState.isFetchingConsents).toBe(false);
+            expect(successState.myConsents).toEqual([mockGrantedConsent]);
+            expect(successState.consentError).toBeNull();
+
+            const failureState = pollReducer(
+                loadingState,
+                actions.fetchMyConsentsFailure('Fetch error')
+            );
+            expect(failureState.isFetchingConsents).toBe(false);
+            expect(failureState.consentError).toBe('Fetch error');
+        });
+
+        it('handles WITHDRAW_CONSENT_START, SUCCESS (updates myConsents, removes poll from playerPolls, clears matching activePoll), FAILURE, and CLEAR_CONSENT_FEEDBACK', () => {
+            const unrelatedPoll: IPlayerPoll = {
+                ...mockActivePoll,
+                _id: 'poll-999',
+            };
+            const baseState: IPollState = {
+                ...INITIAL_STATE,
+                myConsents: [mockGrantedConsent],
+                playerPolls: [mockActivePoll, unrelatedPoll],
+                activePoll: mockActivePoll,
+                consentError: 'Previous error',
+                lastWithdrawnConsentId: 'old-id',
+            };
+
+            const withdrawingState = pollReducer(
+                baseState,
+                actions.withdrawConsentStart({
+                    consentId: 'consent-1',
+                    confirmWithdrawal: true,
+                })
+            );
+            expect(withdrawingState.isWithdrawingConsent).toBe(true);
+            expect(withdrawingState.consentError).toBeNull();
+            expect(withdrawingState.lastWithdrawnConsentId).toBeNull();
+
+            const withdrawnState = pollReducer(
+                withdrawingState,
+                actions.withdrawConsentSuccess(mockWithdrawnConsent)
+            );
+            expect(withdrawnState.isWithdrawingConsent).toBe(false);
+            expect(withdrawnState.myConsents).toEqual([mockWithdrawnConsent]);
+            expect(withdrawnState.playerPolls).toEqual([unrelatedPoll]);
+            expect(withdrawnState.activePoll).toBeNull();
+            expect(withdrawnState.lastWithdrawnConsentId).toBe('consent-1');
+            expect(withdrawnState.consentError).toBeNull();
+
+            const failState = pollReducer(
+                withdrawingState,
+                actions.withdrawConsentFailure('Cannot withdraw')
+            );
+            expect(failState.isWithdrawingConsent).toBe(false);
+            expect(failState.consentError).toBe('Cannot withdraw');
+
+            const clearedFeedback = pollReducer(
+                withdrawnState,
+                actions.clearConsentFeedback()
+            );
+            expect(clearedFeedback.consentError).toBeNull();
+            expect(clearedFeedback.lastWithdrawnConsentId).toBeNull();
+        });
     });
 
     describe('Selectors', () => {
@@ -393,6 +491,11 @@ describe('Poll Redux Module', () => {
                 isStartingPoll: false,
                 isSubmittingAnswer: true,
                 error: 'Sample error',
+                myConsents: [mockGrantedConsent],
+                isFetchingConsents: true,
+                isWithdrawingConsent: false,
+                consentError: 'Consent sample error',
+                lastWithdrawnConsentId: 'consent-1',
             },
         };
 
@@ -414,6 +517,17 @@ describe('Poll Redux Module', () => {
             expect(selectors.selectIsStartingPoll(mockRootState)).toBe(false);
             expect(selectors.selectIsSubmittingAnswer(mockRootState)).toBe(true);
             expect(selectors.selectPollError(mockRootState)).toBe('Sample error');
+            expect(selectors.selectMyConsents(mockRootState)).toEqual([
+                mockGrantedConsent,
+            ]);
+            expect(selectors.selectIsFetchingConsents(mockRootState)).toBe(true);
+            expect(selectors.selectIsWithdrawingConsent(mockRootState)).toBe(false);
+            expect(selectors.selectConsentError(mockRootState)).toBe(
+                'Consent sample error'
+            );
+            expect(selectors.selectLastWithdrawnConsentId(mockRootState)).toBe(
+                'consent-1'
+            );
         });
 
         it('returns null for selectCurrentQuestion when index is out of bounds', () => {
@@ -613,6 +727,90 @@ describe('Poll Redux Module', () => {
                 put(actions.submitAnswerSuccess(mockActivePoll))
             );
             expect(gen.next().done).toBe(true);
+        });
+
+        it('fetchMyConsents saga fetches without query and with encoded query, and dispatches failure on error', () => {
+            const gen = fetchMyConsents({
+                type: PollActionTypes.FETCH_MY_CONSENTS_START,
+                payload: undefined,
+            });
+            expect(gen.next().value).toEqual(
+                call(Api.getData, constantsUrls.Consents.my)
+            );
+            expect(gen.next([mockGrantedConsent]).value).toEqual(
+                put(actions.fetchMyConsentsSuccess([mockGrantedConsent]))
+            );
+            expect(gen.next().done).toBe(true);
+
+            const searchGen = fetchMyConsents({
+                type: PollActionTypes.FETCH_MY_CONSENTS_START,
+                payload: '  Jan Kowalski  ',
+            });
+            expect(searchGen.next().value).toEqual(
+                call(
+                    Api.getData,
+                    `${constantsUrls.Consents.my}?query=Jan%20Kowalski`
+                )
+            );
+            expect(searchGen.next([mockGrantedConsent]).value).toEqual(
+                put(actions.fetchMyConsentsSuccess([mockGrantedConsent]))
+            );
+            expect(searchGen.next().done).toBe(true);
+
+            const errGen = fetchMyConsents({
+                type: PollActionTypes.FETCH_MY_CONSENTS_START,
+                payload: undefined,
+            });
+            expect(errGen.next().value).toEqual(
+                call(Api.getData, constantsUrls.Consents.my)
+            );
+            expect(errGen.throw({ message: 'Forbidden' }).value).toEqual(
+                put(actions.fetchMyConsentsFailure('Forbidden'))
+            );
+            expect(errGen.next().done).toBe(true);
+        });
+
+        it('withdrawConsent saga posts withdrawal payload and dispatches success or failure', () => {
+            const seniorGen = withdrawConsent({
+                type: PollActionTypes.WITHDRAW_CONSENT_START,
+                payload: {
+                    consentId: 'consent-1',
+                    confirmWithdrawal: true,
+                },
+            });
+            expect(seniorGen.next().value).toEqual(
+                call(
+                    Api.sendData,
+                    `${constantsUrls.Consents.withdraw}/consent-1/withdraw`,
+                    { confirmWithdrawal: true },
+                    'POST'
+                )
+            );
+            expect(seniorGen.next(mockWithdrawnConsent).value).toEqual(
+                put(actions.withdrawConsentSuccess(mockWithdrawnConsent))
+            );
+            expect(seniorGen.next().done).toBe(true);
+
+            const educatorGen = withdrawConsent({
+                type: PollActionTypes.WITHDRAW_CONSENT_START,
+                payload: {
+                    consentId: 'consent-2',
+                    confirmWithdrawal: true,
+                    educatorReceivedRequest: true,
+                },
+            });
+            expect(educatorGen.next().value).toEqual(
+                call(
+                    Api.sendData,
+                    `${constantsUrls.Consents.withdraw}/consent-2/withdraw`,
+                    { confirmWithdrawal: true, educatorReceivedRequest: true },
+                    'POST'
+                )
+            );
+            expect(educatorGen.throw({ message: 'Withdraw failed' }).value).toEqual(
+                put(actions.withdrawConsentFailure('Withdraw failed'))
+            );
+            expect(educatorGen.next().done).toBe(true);
         });
     });
 });

@@ -1,4 +1,7 @@
-import { PollActionTypes } from './poll.types';
+import {
+    type IWithdrawConsentActionPayload,
+    PollActionTypes,
+} from './poll.types';
 import type {
     IPlayerPoll,
     IQuestion,
@@ -6,6 +9,7 @@ import type {
     IStartPollPayload,
     ISubmitAnswerPayload,
 } from '../../types/poll';
+import type { ConsentSummaryItem } from '../../types/rodo.contract';
 
 export const fetchQuestionsStart = () => ({
     type: PollActionTypes.FETCH_QUESTIONS_START,
@@ -94,5 +98,39 @@ export const resetPollState = () => ({
 
 export const clearActivePoll = () => ({
     type: PollActionTypes.CLEAR_ACTIVE_POLL,
+});
+
+export const fetchMyConsentsStart = (query?: string) => ({
+    type: PollActionTypes.FETCH_MY_CONSENTS_START,
+    payload: query,
+});
+
+export const fetchMyConsentsSuccess = (consents: ConsentSummaryItem[]) => ({
+    type: PollActionTypes.FETCH_MY_CONSENTS_SUCCESS,
+    payload: consents,
+});
+
+export const fetchMyConsentsFailure = (error: string) => ({
+    type: PollActionTypes.FETCH_MY_CONSENTS_FAILURE,
+    payload: error,
+});
+
+export const withdrawConsentStart = (payload: IWithdrawConsentActionPayload) => ({
+    type: PollActionTypes.WITHDRAW_CONSENT_START,
+    payload,
+});
+
+export const withdrawConsentSuccess = (updatedItem: ConsentSummaryItem) => ({
+    type: PollActionTypes.WITHDRAW_CONSENT_SUCCESS,
+    payload: updatedItem,
+});
+
+export const withdrawConsentFailure = (error: string) => ({
+    type: PollActionTypes.WITHDRAW_CONSENT_FAILURE,
+    payload: error,
+});
+
+export const clearConsentFeedback = () => ({
+    type: PollActionTypes.CLEAR_CONSENT_FEEDBACK,
 });
 

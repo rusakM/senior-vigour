@@ -8,6 +8,7 @@ import {
     ConsentMethod,
     ConsentMethodEnum,
     ConsentStatusEnum,
+    ConsentSummaryItem,
     SurveyConsentSubmissionPayload,
 } from '../shared/rodo.contract';
 
@@ -137,6 +138,53 @@ export function parseConsentSubmission(
     };
 }
 
+function toIsoDateString(value?: string | Date): string {
+    if (!value) return '';
+    return value instanceof Date ? value.toISOString() : value;
+}
+
+/**
+ * Maps a PlayerPoll document into a non-health ConsentSummaryItem (never exposes answers, scores, or categoryScores).
+ */
+export function toConsentSummaryItem(poll: Model.IPlayerPoll): ConsentSummaryItem {
+    const createdAtIso = toIsoDateString(poll.createdAt);
+
+    return {
+        id: poll._id?.toString() ?? '',
+        pollId: poll._id?.toString() ?? '',
+        surveyDate: createdAtIso || poll.consentGrantedAt || '',
+        grantedAt: poll.consentGrantedAt || createdAtIso,
+        ...(poll.consentWithdrawnAt ? { withdrawnAt: poll.consentWithdrawnAt } : {}),
+        status: poll.consentStatus!,
+        method: poll.consentMethod!,
+        language: poll.consentLanguage || 'en',
+        ...(poll.paperDocumentReference
+            ? { paperDocumentReference: poll.paperDocumentReference }
+            : {}),
+        ...(poll.mentorId
+            ? { subjectDisplayName: `${poll.firstName || ''} ${poll.lastName || ''}`.trim() }
+            : {}),
+        ...(poll.withdrawalChannel ? { withdrawalChannel: poll.withdrawalChannel } : {}),
+    };
+}
+
+function isConsentOwner(
+    poll: Model.IPlayerPoll,
+    userId: string,
+    role: ConstantsGlobal.Account.ROLES_ENUM
+): boolean {
+    if (role === ConstantsGlobal.Account.ROLES_ENUM.MENTOR) {
+        return (
+            poll.mentorId?.toString() === userId ||
+            poll.playerId?.toString() === userId
+        );
+    }
+    if (role === ConstantsGlobal.Account.ROLES_ENUM.SENIOR) {
+        return poll.playerId?.toString() === userId && !poll.mentorId;
+    }
+    return false;
+}
+
 export namespace Helpers {
     export async function createPlayerPoll(
         dto: Model.StartPollDTO
@@ -153,9 +201,9 @@ export namespace Helpers {
 
         const allowedMethods: readonly ConsentMethod[] = isMentor
             ? [
-                  ConsentMethodEnum.EDUCATOR_ORAL_CONFIRMATION,
-                  ConsentMethodEnum.EDUCATOR_PAPER_STATEMENT,
-              ]
+                ConsentMethodEnum.EDUCATOR_ORAL_CONFIRMATION,
+                ConsentMethodEnum.EDUCATOR_PAPER_STATEMENT,
+            ]
             : [ConsentMethodEnum.SENIOR_SELF_CHECKBOX];
 
         const { language, method, paperDocumentReference } = parseConsentSubmission(
@@ -277,5 +325,110 @@ export namespace Helpers {
             score,
             status,
         });
+    }
+
+    /**
+     * Lists consent summaries owned by the authenticated user without exposing any health or score fields.
+     */
+    export async function getMyConsents(
+        userId: string,
+        role: ConstantsGlobal.Account.ROLES_ENUM,
+        query?: string
+    ): Promise<ConsentSummaryItem[]> {
+        const conditions =
+            role === ConstantsGlobal.Account.ROLES_ENUM.MENTOR
+                ? { $or: [{ mentorId: userId }, { playerId: userId }] }
+                : { playerId: userId };
+
+        const polls = (await DB.Find.byQuery(conditions)) ?? [];
+        const ownedConsentedPolls = polls.filter(
+            (poll) =>
+                Boolean(poll.consentStatus) && isConsentOwner(poll, userId, role)
+        );
+
+        const normalizedQuery = query?.trim().toLowerCase() ?? '';
+        const filteredPolls = normalizedQuery
+            ? ownedConsentedPolls.filter((poll) => {
+                const idMatch = (poll._id?.toString() ?? '')
+                    .toLowerCase()
+                    .includes(normalizedQuery);
+                const nameMatch = `${poll.firstName || ''} ${poll.lastName || ''}`
+                    .trim()
+                    .toLowerCase()
+                    .includes(normalizedQuery);
+                const paperRefMatch = (poll.paperDocumentReference ?? '')
+                    .toLowerCase()
+                    .includes(normalizedQuery);
+                return idMatch || nameMatch || paperRefMatch;
+            })
+            : ownedConsentedPolls;
+
+        return filteredPolls
+            .map(toConsentSummaryItem)
+            .sort(
+                (a, b) =>
+                    new Date(b.grantedAt || b.surveyDate || 0).getTime() -
+                    new Date(a.grantedAt || a.surveyDate || 0).getTime()
+            );
+    }
+
+    /**
+     * Irreversibly withdraws consent on a PlayerPoll and wipes all health/answer/score fields.
+     */
+    export async function withdrawConsent({
+        consentId,
+        userId,
+        role,
+        educatorReceivedRequest,
+    }: {
+        consentId: string;
+        userId: string;
+        role: ConstantsGlobal.Account.ROLES_ENUM;
+        educatorReceivedRequest?: boolean;
+    }): Promise<ConsentSummaryItem> {
+        const poll = await DB.Find.byId(consentId);
+        if (!poll || !poll.consentStatus || !isConsentOwner(poll, userId, role)) {
+            throw ErrorsAdapter.Poll.createError(
+                ErrorsAdapter.Poll.ErrorsEnum.CONSENT_NOT_FOUND
+            );
+        }
+
+        if (poll.consentStatus === ConsentStatusEnum.WITHDRAWN) {
+            throw ErrorsAdapter.Poll.createError(
+                ErrorsAdapter.Poll.ErrorsEnum.CONSENT_ALREADY_WITHDRAWN
+            );
+        }
+
+        const isMentorAssisted = Boolean(poll.mentorId);
+        if (isMentorAssisted && educatorReceivedRequest !== true) {
+            throw ErrorsAdapter.Poll.createError(
+                ErrorsAdapter.Poll.ErrorsEnum.EDUCATOR_WITHDRAWAL_DECLARATION_REQUIRED
+            );
+        }
+
+        const withdrawalChannel: ConsentSummaryItem['withdrawalChannel'] =
+            poll.mentorId?.toString() === userId ? 'EDUCATOR_UI' : 'SELF_UI';
+        const isSeniorSelf =
+            role === ConstantsGlobal.Account.ROLES_ENUM.SENIOR && !poll.mentorId;
+        const nowIso = new Date().toISOString();
+
+        const updatedPoll = await DB.update((poll._id ?? consentId).toString(), {
+            ...poll,
+            consentStatus: ConsentStatusEnum.WITHDRAWN,
+            consentWithdrawnAt: nowIso,
+            withdrawalChannel,
+            answers: [],
+            categoryScores: [],
+            score: 0,
+            ...(isSeniorSelf ? { firstName: '', lastName: '' } : {}),
+        });
+
+        if (!updatedPoll) {
+            throw ErrorsAdapter.Poll.createError(
+                ErrorsAdapter.Poll.ErrorsEnum.CONSENT_NOT_FOUND
+            );
+        }
+
+        return toConsentSummaryItem(updatedPoll);
     }
 }

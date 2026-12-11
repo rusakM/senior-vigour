@@ -4,6 +4,7 @@ import { constantsUrls } from '../../helpers/constants';
 import { useCurrentLanguage } from '../../translations/useCurrentLanguage';
 import { getLegalDocumentInfo } from '../../helpers/legalDocuments.functions';
 import {
+    GDPR_CONTACT_EMAIL,
     LegalDocumentTypeEnum,
     type LegalDocumentType,
 } from '../../types/rodo.contract';
@@ -132,6 +133,22 @@ const Footer: FC<FooterProps> = ({ additionalClasses }) => {
                             }
                         >
                             {t('footer.termsOfUse', 'Terms of Use')}
+                        </a>
+                        <a
+                            href={`mailto:${GDPR_CONTACT_EMAIL}`}
+                            className={styles.legalLink}
+                            data-a11y-link="true"
+                            data-testid="footer-privacy-contact"
+                            aria-label={`${t('consents.center.footerPrivacyEmailLabel', 'Data protection contact')}: ${GDPR_CONTACT_EMAIL}`}
+                        >
+                            <span>
+                                {t(
+                                    'consents.center.footerPrivacyEmailLabel',
+                                    'Data protection contact',
+                                )}
+                                :
+                            </span>{' '}
+                            <span>{GDPR_CONTACT_EMAIL}</span>
                         </a>
                     </div>
 

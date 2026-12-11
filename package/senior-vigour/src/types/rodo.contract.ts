@@ -1,3 +1,5 @@
+export const GDPR_CONTACT_EMAIL = 'gdpr@seniorvigour.eu';
+
 export const LegalDocumentTypeEnum = {
     PRIVACY_POLICY: 'PRIVACY_POLICY',
     TERMS_OF_USE: 'TERMS_OF_USE',
@@ -33,6 +35,11 @@ export interface SurveyConsentSubmissionPayload {
     method: ConsentMethod;
     language: string;
     paperDocumentReference?: string;
+}
+
+export interface WithdrawConsentPayload {
+    confirmWithdrawal: boolean;
+    educatorReceivedRequest?: boolean;
 }
 
 export interface ConsentSummaryItem {

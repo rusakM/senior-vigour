@@ -1,4 +1,5 @@
 import type { IPlayerPoll, IQuestion, ISeniorDetails } from '../../types/poll';
+import type { ConsentSummaryItem } from '../../types/rodo.contract';
 
 export const PollActionTypes = {
     FETCH_QUESTIONS_START: 'FETCH_QUESTIONS_START',
@@ -16,10 +17,23 @@ export const PollActionTypes = {
     SUBMIT_ANSWER_START: 'SUBMIT_ANSWER_START',
     SUBMIT_ANSWER_SUCCESS: 'SUBMIT_ANSWER_SUCCESS',
     SUBMIT_ANSWER_FAILURE: 'SUBMIT_ANSWER_FAILURE',
+    FETCH_MY_CONSENTS_START: 'FETCH_MY_CONSENTS_START',
+    FETCH_MY_CONSENTS_SUCCESS: 'FETCH_MY_CONSENTS_SUCCESS',
+    FETCH_MY_CONSENTS_FAILURE: 'FETCH_MY_CONSENTS_FAILURE',
+    WITHDRAW_CONSENT_START: 'WITHDRAW_CONSENT_START',
+    WITHDRAW_CONSENT_SUCCESS: 'WITHDRAW_CONSENT_SUCCESS',
+    WITHDRAW_CONSENT_FAILURE: 'WITHDRAW_CONSENT_FAILURE',
+    CLEAR_CONSENT_FEEDBACK: 'CLEAR_CONSENT_FEEDBACK',
     SET_SENIOR_DETAILS: 'SET_SENIOR_DETAILS',
     RESET_POLL_STATE: 'RESET_POLL_STATE',
     CLEAR_ACTIVE_POLL: 'CLEAR_ACTIVE_POLL',
 } as const;
+
+export interface IWithdrawConsentActionPayload {
+    consentId: string;
+    confirmWithdrawal: boolean;
+    educatorReceivedRequest?: boolean;
+}
 
 export interface IPollState {
     questions: IQuestion[];
@@ -33,4 +47,9 @@ export interface IPollState {
     isStartingPoll: boolean;
     isSubmittingAnswer: boolean;
     error: string | null;
+    myConsents: ConsentSummaryItem[];
+    isFetchingConsents: boolean;
+    isWithdrawingConsent: boolean;
+    consentError: string | null;
+    lastWithdrawnConsentId: string | null;
 }

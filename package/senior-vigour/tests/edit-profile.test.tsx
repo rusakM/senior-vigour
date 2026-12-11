@@ -267,7 +267,7 @@ describe('EditProfile Page Component', () => {
         );
     });
 
-    it('renders Footer with contentinfo role and legal links', () => {
+    it('renders Footer and ConsentsCenter inside /my-profile', () => {
         const store = createTestStore(mockUser);
 
         render(
@@ -278,9 +278,8 @@ describe('EditProfile Page Component', () => {
             </Provider>
         );
 
-        const footer = screen.getByRole('contentinfo');
-        expect(footer).toBeInTheDocument();
-        expect(screen.getByText(/Funded by the European Union/i)).toBeInTheDocument();
+        expect(screen.getByRole('contentinfo')).toBeInTheDocument();
+        expect(screen.getByTestId('consents-center')).toBeInTheDocument();
     });
 
     it('displays mapped API error when userError is present in Redux store', () => {

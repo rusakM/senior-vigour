@@ -108,3 +108,57 @@ export const validateSendAnswer = (req: Request, res: Response, next: NextFuncti
 
     return next();
 };
+
+export const validateGetMyConsents = (req: Request, res: Response, next: NextFunction) => {
+    const schema = Joi.object({
+        query: Joi.string().trim().max(100).allow('').optional(),
+    }).unknown(true);
+
+    const { error, value } = schema.validate(req.query ?? {});
+    if (error) {
+        throw errorAdapter.Core.createError(errorAdapter.Core.ErrorsEnum.VALIDATION_ERROR, {
+            entity: 'Get my consents',
+            details: error.details,
+        });
+    }
+
+    if (req.query && value.query !== undefined) {
+        req.query.query = value.query;
+    }
+
+    return next();
+};
+
+export const validateWithdrawConsent = (req: Request, res: Response, next: NextFunction) => {
+    const paramsSchema = Joi.object({
+        consentId: Joi.string().trim().min(1).required(),
+    }).unknown(true);
+
+    const paramsValidation = paramsSchema.validate(req.params ?? {});
+    if (paramsValidation.error) {
+        throw errorAdapter.Core.createError(errorAdapter.Core.ErrorsEnum.VALIDATION_ERROR, {
+            entity: 'Withdraw consent',
+            details: paramsValidation.error.details,
+        });
+    }
+
+    if (req.params && paramsValidation.value?.consentId !== undefined) {
+        req.params.consentId = paramsValidation.value.consentId;
+    }
+
+    const bodySchema = Joi.object({
+        confirmWithdrawal: Joi.boolean().valid(true).required(),
+        educatorReceivedRequest: Joi.boolean().optional(),
+    }).unknown(false);
+
+    const bodyValidation = bodySchema.validate(req.body ?? {});
+    if (bodyValidation.error) {
+        throw errorAdapter.Core.createError(errorAdapter.Core.ErrorsEnum.VALIDATION_ERROR, {
+            entity: 'Withdraw consent',
+            details: bodyValidation.error.details,
+        });
+    }
+
+    req.body = bodyValidation.value;
+    return next();
+};
