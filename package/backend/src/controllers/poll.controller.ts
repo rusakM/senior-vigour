@@ -5,6 +5,10 @@ import * as ErrorsAdapter from '../core/errorAdapter';
 import { playerPollService, questionService } from '../services';
 import { ConstantsCourse, ConstantsGlobal } from '../core/constants';
 import {
+    ConsentStatusEnum,
+    SurveyConsentSubmissionPayload,
+} from '../shared/rodo.contract';
+import {
     validateGetQuestion,
     validateStartPoll,
     validateSendAnswer,
@@ -33,13 +37,18 @@ export async function getQuestion(req: Request, res: Response) {
 export async function startPoll(req: Request, res: Response) {
     const userId = req.params.userId?.toString();
     const role = req.params.role as ConstantsGlobal.Account.ROLES_ENUM;
-    const { firstName, lastName } = req.body as { firstName?: string; lastName?: string };
+    const { firstName, lastName, consent } = req.body as {
+        firstName?: string;
+        lastName?: string;
+        consent?: SurveyConsentSubmissionPayload;
+    };
 
     const playerPoll = await playerPollService.Helpers.createPlayerPoll({
         playerId: userId,
         role,
         firstName,
         lastName,
+        ...(consent !== undefined ? { consent } : {}),
     });
 
     return appResponse.prepareJsonResponse(res, playerPoll);
@@ -61,7 +70,9 @@ export async function getPlayerPolls(req: Request, res: Response) {
               };
 
     const polls = ((await playerPollService.DB.Find.byQuery(conditions)) ?? []).filter(
-        (poll) => poll.status === ConstantsCourse.Game.STATUS_ENUM.FINISHED
+        (poll) =>
+            poll.status === ConstantsCourse.Game.STATUS_ENUM.FINISHED &&
+            poll.consentStatus !== ConsentStatusEnum.WITHDRAWN
     );
     polls.sort(
         (a, b) =>
@@ -79,7 +90,7 @@ export async function getPlayerPoll(req: Request, res: Response) {
 
     const playerPoll = await playerPollService.DB.Find.byId(playerPollId);
 
-    if (!playerPoll) {
+    if (!playerPoll || playerPoll.consentStatus === ConsentStatusEnum.WITHDRAWN) {
         return appResponse.prepareErrorResponse(
             res,
             ErrorsAdapter.Poll.createError(ErrorsAdapter.Poll.ErrorsEnum.PLAYER_POLL_NOT_FOUND)

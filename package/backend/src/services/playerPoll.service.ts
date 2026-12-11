@@ -4,6 +4,11 @@ export import Model = model;
 import { accountService, questionService } from '.';
 import { ConstantsCourse, ConstantsGlobal } from '../core/constants';
 import * as ErrorsAdapter from '../core/errorAdapter';
+import {
+    ConsentMethodEnum,
+    ConsentStatusEnum,
+    SurveyConsentSubmissionPayload,
+} from '../shared/rodo.contract';
 
 class dbConnectorPlayerPoll extends dbConnector<
     Model.IDBPlayerPoll,
@@ -95,6 +100,23 @@ export function calculateCategoryScores(
     });
 }
 
+export function parseSeniorSelfConsent(consent?: SurveyConsentSubmissionPayload): {
+    language: string;
+} {
+    const language =
+        typeof consent?.language === 'string' ? consent.language.trim().toLowerCase() : '';
+
+    if (
+        consent?.accepted !== true ||
+        consent?.method !== ConsentMethodEnum.SENIOR_SELF_CHECKBOX ||
+        language.length < 2
+    ) {
+        throw ErrorsAdapter.Poll.createError(ErrorsAdapter.Poll.ErrorsEnum.CONSENT_REQUIRED);
+    }
+
+    return { language };
+}
+
 export namespace Helpers {
     export async function createPlayerPoll(
         dto: Model.StartPollDTO
@@ -102,6 +124,10 @@ export namespace Helpers {
         const isMentor = dto.role === ConstantsGlobal.Account.ROLES_ENUM.MENTOR;
         let firstName = dto.firstName?.trim() ?? '';
         let lastName = dto.lastName?.trim() ?? '';
+        let consentFields: Pick<
+            Model.IPlayerPollBasic,
+            'consentGrantedAt' | 'consentLanguage' | 'consentMethod' | 'consentStatus'
+        > = {};
 
         if (isMentor) {
             if (!firstName || !lastName) {
@@ -110,6 +136,14 @@ export namespace Helpers {
                 );
             }
         } else {
+            const { language } = parseSeniorSelfConsent(dto.consent);
+            consentFields = {
+                consentGrantedAt: new Date().toISOString(),
+                consentLanguage: language,
+                consentMethod: ConsentMethodEnum.SENIOR_SELF_CHECKBOX,
+                consentStatus: ConsentStatusEnum.GRANTED,
+            };
+
             if (!firstName || !lastName) {
                 const account = await accountService.DB.Find.byId(dto.playerId);
                 if (!account) {
@@ -127,6 +161,7 @@ export namespace Helpers {
         return await DB.create({
             answers: [],
             categoryScores: initialCategoryScores,
+            ...consentFields,
             firstName,
             lastName,
             ...(isMentor ? { mentorId: dto.playerId } : {}),
@@ -169,6 +204,15 @@ export namespace Helpers {
             throw ErrorsAdapter.Poll.createError(
                 ErrorsAdapter.Poll.ErrorsEnum.POLL_ALREADY_FINISHED
             );
+        }
+
+        if (!playerPoll.mentorId) {
+            if (!playerPoll.consentStatus) {
+                throw ErrorsAdapter.Poll.createError(ErrorsAdapter.Poll.ErrorsEnum.CONSENT_REQUIRED);
+            }
+            if (playerPoll.consentStatus !== ConsentStatusEnum.GRANTED) {
+                throw ErrorsAdapter.Poll.createError(ErrorsAdapter.Poll.ErrorsEnum.CONSENT_WITHDRAWN);
+            }
         }
 
         const isCorrect = checkAnswer(question, answerDTO.response);

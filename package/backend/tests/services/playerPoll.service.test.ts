@@ -3,6 +3,17 @@ import { DB, Helpers, checkAnswer, Model } from '../../src/services/playerPoll.s
 import { accountService, questionService } from '../../src/services';
 import { ConstantsCourse, ConstantsGlobal } from '../../src/core/constants';
 import { ApiError } from '../../src/core/errorAdapter';
+import {
+    ConsentMethodEnum,
+    ConsentStatusEnum,
+    SurveyConsentSubmissionPayload,
+} from '../../src/shared/rodo.contract';
+
+const validSeniorConsent: SurveyConsentSubmissionPayload = {
+    accepted: true,
+    method: ConsentMethodEnum.SENIOR_SELF_CHECKBOX,
+    language: 'pl',
+};
 
 describe('playerPoll.service', () => {
     beforeEach(() => {
@@ -88,7 +99,7 @@ describe('playerPoll.service', () => {
     });
 
     describe('Helpers.createPlayerPoll', () => {
-        it('should create a PlayerPoll for SENIOR using firstName and lastName from Account and initialize all 6 categoryScores to 0', async () => {
+        it('should create a PlayerPoll for SENIOR with explicit consent fields directly on the poll and initialize all 6 categoryScores to 0', async () => {
             vi.spyOn(accountService.DB.Find, 'byId').mockResolvedValue({
                 _id: 'senior-1',
                 firstName: 'Jan',
@@ -104,6 +115,7 @@ describe('playerPoll.service', () => {
             const result = await Helpers.createPlayerPoll({
                 playerId: 'senior-1',
                 role: ConstantsGlobal.Account.ROLES_ENUM.SENIOR,
+                consent: { ...validSeniorConsent, language: 'PL' },
             });
 
             expect(createSpy).toHaveBeenCalledTimes(1);
@@ -112,10 +124,14 @@ describe('playerPoll.service', () => {
                 playerId: 'senior-1',
                 firstName: 'Jan',
                 lastName: 'Nowak',
+                consentLanguage: 'pl',
+                consentMethod: ConsentMethodEnum.SENIOR_SELF_CHECKBOX,
+                consentStatus: ConsentStatusEnum.GRANTED,
                 status: ConstantsCourse.Game.STATUS_ENUM.STARTED,
                 score: 0,
                 answers: [],
             });
+            expect(result?.consentGrantedAt).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/);
             expect(result?.mentorId).toBeUndefined();
             expect(result?.categoryScores).toHaveLength(6);
             expect(result?.categoryScores).toEqual(
@@ -124,6 +140,84 @@ describe('playerPoll.service', () => {
                     points: 0,
                 }))
             );
+        });
+
+        it('should throw CONSENT_REQUIRED (400) and not create PlayerPoll when SENIOR starts poll without consent', async () => {
+            const createSpy = vi.spyOn(DB, 'create');
+
+            try {
+                await Helpers.createPlayerPoll({
+                    playerId: 'senior-1',
+                    role: ConstantsGlobal.Account.ROLES_ENUM.SENIOR,
+                });
+                expect.unreachable('Expected CONSENT_REQUIRED error');
+            } catch (error) {
+                expect(error).toBeInstanceOf(ApiError);
+                expect((error as ApiError).name).toBe('CONSENT_REQUIRED');
+                expect((error as ApiError).httpCode).toBe(400);
+            }
+
+            expect(createSpy).not.toHaveBeenCalled();
+        });
+
+        it('should throw CONSENT_REQUIRED (400) and not create PlayerPoll when SENIOR consent has accepted: false', async () => {
+            const createSpy = vi.spyOn(DB, 'create');
+
+            try {
+                await Helpers.createPlayerPoll({
+                    playerId: 'senior-1',
+                    role: ConstantsGlobal.Account.ROLES_ENUM.SENIOR,
+                    consent: {
+                        accepted: false,
+                        method: ConsentMethodEnum.SENIOR_SELF_CHECKBOX,
+                        language: 'pl',
+                    },
+                });
+                expect.unreachable('Expected CONSENT_REQUIRED error');
+            } catch (error) {
+                expect(error).toBeInstanceOf(ApiError);
+                expect((error as ApiError).name).toBe('CONSENT_REQUIRED');
+                expect((error as ApiError).httpCode).toBe(400);
+            }
+
+            expect(createSpy).not.toHaveBeenCalled();
+        });
+
+        it('should record independent consent metadata on each consecutive SENIOR poll', async () => {
+            vi.spyOn(accountService.DB.Find, 'byId').mockResolvedValue({
+                _id: 'senior-1',
+                firstName: 'Jan',
+                lastName: 'Nowak',
+                role: ConstantsGlobal.Account.ROLES_ENUM.SENIOR,
+            });
+
+            let pollSeq = 0;
+            const createSpy = vi.spyOn(DB, 'create').mockImplementation(async (payload) => {
+                pollSeq += 1;
+                return {
+                    _id: `poll-${pollSeq}`,
+                    ...payload,
+                };
+            });
+
+            const firstPoll = await Helpers.createPlayerPoll({
+                playerId: 'senior-1',
+                role: ConstantsGlobal.Account.ROLES_ENUM.SENIOR,
+                consent: { ...validSeniorConsent, language: 'PL' },
+            });
+            const secondPoll = await Helpers.createPlayerPoll({
+                playerId: 'senior-1',
+                role: ConstantsGlobal.Account.ROLES_ENUM.SENIOR,
+                consent: { ...validSeniorConsent, language: 'en' },
+            });
+
+            expect(createSpy).toHaveBeenCalledTimes(2);
+            expect(firstPoll?._id).toBe('poll-1');
+            expect(firstPoll?.consentLanguage).toBe('pl');
+            expect(firstPoll?.consentStatus).toBe(ConsentStatusEnum.GRANTED);
+            expect(secondPoll?._id).toBe('poll-2');
+            expect(secondPoll?.consentLanguage).toBe('en');
+            expect(secondPoll?.consentStatus).toBe(ConsentStatusEnum.GRANTED);
         });
 
         it('should create a PlayerPoll for MENTOR recording mentorId and senior firstName & lastName', async () => {
@@ -197,6 +291,10 @@ describe('playerPoll.service', () => {
                 playerId: 'senior-1',
                 firstName: 'Jan',
                 lastName: 'Nowak',
+                consentStatus: ConsentStatusEnum.GRANTED,
+                consentMethod: ConsentMethodEnum.SENIOR_SELF_CHECKBOX,
+                consentLanguage: 'pl',
+                consentGrantedAt: '2026-12-10T20:00:00.000Z',
                 status: ConstantsCourse.Game.STATUS_ENUM.STARTED,
                 answers: [],
                 categoryScores: initialCategoryScores,
@@ -254,6 +352,10 @@ describe('playerPoll.service', () => {
                 playerId: 'senior-1',
                 firstName: 'Jan',
                 lastName: 'Nowak',
+                consentStatus: ConsentStatusEnum.GRANTED,
+                consentMethod: ConsentMethodEnum.SENIOR_SELF_CHECKBOX,
+                consentLanguage: 'pl',
+                consentGrantedAt: '2026-12-10T20:00:00.000Z',
                 status: ConstantsCourse.Game.STATUS_ENUM.STARTED,
                 answers: [
                     {
@@ -306,6 +408,10 @@ describe('playerPoll.service', () => {
                 playerId: 'senior-1',
                 firstName: 'Jan',
                 lastName: 'Nowak',
+                consentStatus: ConsentStatusEnum.GRANTED,
+                consentMethod: ConsentMethodEnum.SENIOR_SELF_CHECKBOX,
+                consentLanguage: 'pl',
+                consentGrantedAt: '2026-12-10T20:00:00.000Z',
                 status: ConstantsCourse.Game.STATUS_ENUM.STARTED,
                 answers: [
                     {
@@ -402,16 +508,100 @@ describe('playerPoll.service', () => {
                 mockQuestion1
             );
             vi.spyOn(DB.Find, 'byId').mockResolvedValue(existingPoll as any);
+            const updateSpy = vi.spyOn(DB, 'update');
 
-            await expect(
-                Helpers.processAnswer({
+            try {
+                await Helpers.processAnswer({
                     playerPollId: 'poll-1',
                     playerId: 'other-user-999',
                     questionNumber: 1,
                     response: '1',
                     respondAt: '2026-10-20T18:00:00.000Z',
-                })
-            ).rejects.toThrowError(ApiError);
+                });
+                expect.unreachable('Expected PLAYER_POLL_NOT_FOUND error');
+            } catch (error) {
+                expect(error).toBeInstanceOf(ApiError);
+                expect((error as ApiError).name).toBe('PLAYER_POLL_NOT_FOUND');
+                expect((error as ApiError).httpCode).toBe(404);
+            }
+
+            expect(updateSpy).not.toHaveBeenCalled();
+        });
+
+        it('should throw CONSENT_REQUIRED and block saving answers when consentStatus is missing for SENIOR poll', async () => {
+            const existingPoll: Model.IPlayerPoll = {
+                _id: 'poll-1',
+                playerId: 'senior-1',
+                firstName: 'Jan',
+                lastName: 'Nowak',
+                status: ConstantsCourse.Game.STATUS_ENUM.STARTED,
+                answers: [],
+                categoryScores: initialCategoryScores,
+                score: 0,
+            };
+
+            vi.spyOn(questionService.Helpers, 'getByQuestionNumber').mockResolvedValue(
+                mockQuestion1
+            );
+            vi.spyOn(DB.Find, 'byId').mockResolvedValue(existingPoll);
+            const updateSpy = vi.spyOn(DB, 'update');
+
+            try {
+                await Helpers.processAnswer({
+                    playerPollId: 'poll-1',
+                    playerId: 'senior-1',
+                    questionNumber: 1,
+                    response: '1',
+                    respondAt: '2026-10-20T18:00:00.000Z',
+                });
+                expect.unreachable('Expected CONSENT_REQUIRED error');
+            } catch (error) {
+                expect(error).toBeInstanceOf(ApiError);
+                expect((error as ApiError).name).toBe('CONSENT_REQUIRED');
+                expect((error as ApiError).httpCode).toBe(400);
+            }
+
+            expect(updateSpy).not.toHaveBeenCalled();
+        });
+
+        it('should throw CONSENT_WITHDRAWN and block saving answers when consentStatus is WITHDRAWN', async () => {
+            const existingPoll: Model.IPlayerPoll = {
+                _id: 'poll-1',
+                playerId: 'senior-1',
+                firstName: 'Jan',
+                lastName: 'Nowak',
+                consentStatus: ConsentStatusEnum.WITHDRAWN,
+                consentMethod: ConsentMethodEnum.SENIOR_SELF_CHECKBOX,
+                consentLanguage: 'pl',
+                consentGrantedAt: '2026-12-10T20:00:00.000Z',
+                status: ConstantsCourse.Game.STATUS_ENUM.STARTED,
+                answers: [],
+                categoryScores: initialCategoryScores,
+                score: 0,
+            };
+
+            vi.spyOn(questionService.Helpers, 'getByQuestionNumber').mockResolvedValue(
+                mockQuestion1
+            );
+            vi.spyOn(DB.Find, 'byId').mockResolvedValue(existingPoll);
+            const updateSpy = vi.spyOn(DB, 'update');
+
+            try {
+                await Helpers.processAnswer({
+                    playerPollId: 'poll-1',
+                    playerId: 'senior-1',
+                    questionNumber: 1,
+                    response: '1',
+                    respondAt: '2026-10-20T18:00:00.000Z',
+                });
+                expect.unreachable('Expected CONSENT_WITHDRAWN error');
+            } catch (error) {
+                expect(error).toBeInstanceOf(ApiError);
+                expect((error as ApiError).name).toBe('CONSENT_WITHDRAWN');
+                expect((error as ApiError).httpCode).toBe(400);
+            }
+
+            expect(updateSpy).not.toHaveBeenCalled();
         });
     });
 });

@@ -17,6 +17,10 @@ import {
 import { playerPollService, questionService } from '../../src/services';
 import { ConstantsCourse, ConstantsGlobal } from '../../src/core/constants';
 import { ApiError } from '../../src/core/errorAdapter';
+import {
+    ConsentMethodEnum,
+    ConsentStatusEnum,
+} from '../../src/shared/rodo.contract';
 
 function createMockReqRes(reqOptions: Partial<Request> = {}) {
     const req = {
@@ -153,6 +157,51 @@ describe('poll.controller', () => {
             expect(res.status).toHaveBeenCalledWith(200);
             expect(res.json).toHaveBeenCalledWith(mockPoll);
         });
+
+        it('should pass consent in DTO for SENIOR startPoll', async () => {
+            const mockPoll: playerPollService.Model.IPlayerPoll = {
+                _id: 'poll-senior-1',
+                playerId: 'senior-1',
+                firstName: 'Jan',
+                lastName: 'Nowak',
+                status: ConstantsCourse.Game.STATUS_ENUM.STARTED,
+                answers: [],
+                categoryScores: [],
+                score: 0,
+            };
+
+            const createPollSpy = vi
+                .spyOn(playerPollService.Helpers, 'createPlayerPoll')
+                .mockResolvedValue(mockPoll);
+
+            const consentPayload = {
+                accepted: true,
+                method: ConsentMethodEnum.SENIOR_SELF_CHECKBOX,
+                language: 'pl',
+            };
+
+            const { req, res } = createMockReqRes({
+                params: {
+                    userId: 'senior-1',
+                    role: ConstantsGlobal.Account.ROLES_ENUM.SENIOR,
+                } as any,
+                body: {
+                    consent: consentPayload,
+                },
+            });
+
+            await startPoll(req, res);
+
+            expect(createPollSpy).toHaveBeenCalledWith({
+                playerId: 'senior-1',
+                role: ConstantsGlobal.Account.ROLES_ENUM.SENIOR,
+                firstName: undefined,
+                lastName: undefined,
+                consent: consentPayload,
+            });
+            expect(res.status).toHaveBeenCalledWith(200);
+            expect(res.json).toHaveBeenCalledWith(mockPoll);
+        });
     });
 
     describe('getPlayerPolls', () => {
@@ -166,6 +215,16 @@ describe('poll.controller', () => {
                 score: 8,
                 createdAt: '2026-10-20T10:00:00.000Z',
             };
+            const withdrawnPoll = {
+                _id: 'poll-withdrawn',
+                playerId: 'senior-1',
+                firstName: 'Jan',
+                lastName: 'Nowak',
+                consentStatus: ConsentStatusEnum.WITHDRAWN,
+                status: ConstantsCourse.Game.STATUS_ENUM.FINISHED,
+                score: 5,
+                createdAt: '2026-10-21T10:00:00.000Z',
+            };
             const newerPoll = {
                 _id: 'poll-2',
                 playerId: 'senior-1',
@@ -178,7 +237,7 @@ describe('poll.controller', () => {
 
             const findSpy = vi
                 .spyOn(playerPollService.DB.Find, 'byQuery')
-                .mockResolvedValue([olderPoll, newerPoll] as any[]);
+                .mockResolvedValue([olderPoll, withdrawnPoll, newerPoll] as any[]);
 
             const { req, res } = createMockReqRes({
                 params: {
@@ -446,15 +505,96 @@ describe('poll.controller', () => {
             expect(next).not.toHaveBeenCalled();
         });
 
-        it('validateStartPoll should allow empty body for SENIOR role', () => {
+        it('validateStartPoll should pass for SENIOR role with valid explicit consent', () => {
+            const { req, res } = createMockReqRes({
+                params: { role: ConstantsGlobal.Account.ROLES_ENUM.SENIOR } as any,
+                body: {
+                    consent: {
+                        accepted: true,
+                        method: ConsentMethodEnum.SENIOR_SELF_CHECKBOX,
+                        language: 'pl',
+                    },
+                },
+            });
+            const next = vi.fn() as NextFunction;
+
+            validateStartPoll(req, res, next);
+            expect(next).toHaveBeenCalled();
+        });
+
+        it('validateStartPoll should throw CONSENT_REQUIRED (400) for SENIOR role when consent is missing', () => {
             const { req, res } = createMockReqRes({
                 params: { role: ConstantsGlobal.Account.ROLES_ENUM.SENIOR } as any,
                 body: {},
             });
             const next = vi.fn() as NextFunction;
 
-            validateStartPoll(req, res, next);
-            expect(next).toHaveBeenCalled();
+            try {
+                validateStartPoll(req, res, next);
+                expect.unreachable('Expected CONSENT_REQUIRED error');
+            } catch (error) {
+                expect(error).toBeInstanceOf(ApiError);
+                expect((error as ApiError).name).toBe('CONSENT_REQUIRED');
+                expect((error as ApiError).httpCode).toBe(400);
+            }
+            expect(next).not.toHaveBeenCalled();
+        });
+
+        it('validateStartPoll should throw CONSENT_REQUIRED (400) for SENIOR role when accepted is false', () => {
+            const { req, res } = createMockReqRes({
+                params: { role: ConstantsGlobal.Account.ROLES_ENUM.SENIOR } as any,
+                body: {
+                    consent: {
+                        accepted: false,
+                        method: ConsentMethodEnum.SENIOR_SELF_CHECKBOX,
+                        language: 'pl',
+                    },
+                },
+            });
+            const next = vi.fn() as NextFunction;
+
+            try {
+                validateStartPoll(req, res, next);
+                expect.unreachable('Expected CONSENT_REQUIRED error');
+            } catch (error) {
+                expect(error).toBeInstanceOf(ApiError);
+                expect((error as ApiError).name).toBe('CONSENT_REQUIRED');
+                expect((error as ApiError).httpCode).toBe(400);
+            }
+            expect(next).not.toHaveBeenCalled();
+        });
+
+        it('validateStartPoll should throw CONSENT_REQUIRED (400) for SENIOR role when method or language is invalid', () => {
+            const invalidCases = [
+                {
+                    accepted: true,
+                    method: ConsentMethodEnum.EDUCATOR_ORAL_CONFIRMATION,
+                    language: 'pl',
+                },
+                {
+                    accepted: true,
+                    method: ConsentMethodEnum.SENIOR_SELF_CHECKBOX,
+                    language: 'x',
+                },
+            ];
+
+            for (const consent of invalidCases) {
+                const { req, res } = createMockReqRes({
+                    params: { role: ConstantsGlobal.Account.ROLES_ENUM.SENIOR } as any,
+                    body: { consent },
+                });
+                const next = vi.fn() as NextFunction;
+
+                try {
+                    validateStartPoll(req, res, next);
+                    expect.unreachable('Expected CONSENT_REQUIRED error');
+                } catch (error) {
+                    expect(error).toBeInstanceOf(ApiError);
+                    expect((error as ApiError).name).toBe('CONSENT_REQUIRED');
+                    expect((error as ApiError).httpCode).toBe(400);
+                }
+                expect(next).not.toHaveBeenCalled();
+            }
         });
 
         it('validateSendAnswer should validate questionNumber and response', () => {

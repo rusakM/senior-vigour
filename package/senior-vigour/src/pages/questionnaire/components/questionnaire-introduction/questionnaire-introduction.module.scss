@@ -56,7 +56,7 @@
     list-style-type: disc;
     list-style-position: outside;
     padding-left: 1.5em;
-    margin: 0 auto 44px;
+    margin: 0 auto 36px;
     display: flex;
     flex-direction: column;
     align-items: flex-start;
@@ -68,7 +68,7 @@
     @media (min-width: breakpoints.$desktop) {
         gap: 6px;
         max-width: 960px;
-        margin: 0 auto 64px;
+        margin: 0 auto 48px;
     }
 }
 
@@ -86,8 +86,263 @@
     }
 }
 
+.rodoSection {
+    width: 100%;
+    max-width: 920px;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 16px;
+    margin: 0 0 28px;
+    text-align: left;
+    box-sizing: border-box;
+
+    @media (min-width: breakpoints.$desktop) {
+        gap: 20px;
+        margin: 0 0 36px;
+    }
+}
+
+.rodoNoticePanel {
+    width: 100%;
+    background-color: colors.$grey5;
+    border: 1.5px solid colors.$grey2;
+    border-left: 5px solid colors.$violet;
+    border-radius: 12px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    box-sizing: border-box;
+
+    @media (min-width: breakpoints.$desktop) {
+        padding: 24px 28px;
+        gap: 16px;
+    }
+}
+
+.rodoTitle {
+    margin: 0;
+    font-family: fonts.$merriweather, serif;
+    font-size: mixins.fs(20px);
+    line-height: mixins.fs(28px);
+    font-weight: 400;
+    color: colors.$violet;
+
+    @media (min-width: breakpoints.$desktop) {
+        font-size: mixins.fs(24px);
+        line-height: mixins.fs(34px);
+    }
+}
+
+.rodoIntro,
+.rodoLanguageWarning {
+    margin: 0;
+    font-family: fonts.$source-sans-3, sans-serif;
+    font-size: mixins.fs(16px);
+    line-height: mixins.fs(24px);
+    color: colors.$almost-black;
+
+    @media (min-width: breakpoints.$desktop) {
+        font-size: mixins.fs(18px);
+        line-height: mixins.fs(27px);
+    }
+}
+
+.rodoLanguageWarning {
+    font-weight: 600;
+    color: colors.$header-black;
+}
+
+.rodoDetailsList {
+    margin: 0;
+    padding-left: 1.25em;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.rodoDetailItem {
+    font-family: fonts.$source-sans-3, sans-serif;
+    font-size: mixins.fs(15px);
+    line-height: mixins.fs(23px);
+    color: colors.$almost-black;
+
+    @media (min-width: breakpoints.$desktop) {
+        font-size: mixins.fs(17px);
+        line-height: mixins.fs(26px);
+    }
+}
+
+.fallbackWarning {
+    padding: 12px 14px;
+    border-radius: 8px;
+    background-color: colors.$orange;
+    border: 1.5px solid colors.$violet;
+    border-left-width: 5px;
+    color: colors.$almost-black;
+    font-family: fonts.$source-sans-3, sans-serif;
+    font-size: mixins.fs(15px);
+    line-height: mixins.fs(22px);
+    font-weight: 600;
+
+    @media (min-width: breakpoints.$desktop) {
+        padding: 14px 18px;
+        font-size: mixins.fs(17px);
+        line-height: mixins.fs(25px);
+    }
+}
+
+.legalActionsGrid {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding-top: 4px;
+
+    @media (min-width: breakpoints.$desktop) {
+        gap: 14px;
+    }
+}
+
+.legalActionGroup {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 16px;
+}
+
+.legalLink {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    font-family: fonts.$source-sans-3, sans-serif;
+    font-size: mixins.fs(16px);
+    line-height: mixins.fs(24px);
+    font-weight: 600;
+    color: colors.$dark-blue;
+    text-decoration: underline;
+    cursor: pointer;
+    word-break: break-word;
+
+    &:hover {
+        opacity: 0.85;
+    }
+
+    &:focus-visible {
+        outline: 2px solid colors.$violet;
+        outline-offset: 2px;
+    }
+
+    @media (min-width: breakpoints.$desktop) {
+        font-size: mixins.fs(18px);
+        line-height: mixins.fs(26px);
+    }
+}
+
+.downloadDocButton {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding: 8px 16px;
+    border-radius: 999px;
+    border: 1.5px solid colors.$violet;
+    background-color: colors.$white;
+    color: colors.$violet;
+    font-family: fonts.$source-sans-3, sans-serif;
+    font-size: mixins.fs(15px);
+    line-height: mixins.fs(22px);
+    font-weight: 600;
+    text-align: center;
+    white-space: normal;
+    cursor: pointer;
+    transition: background-color 0.2s ease;
+
+    &:hover {
+        background-color: colors.$grey4;
+    }
+
+    &:focus-visible {
+        outline: 2px solid colors.$violet;
+        outline-offset: 2px;
+    }
+
+    @media (min-width: breakpoints.$desktop) {
+        font-size: mixins.fs(16px);
+        line-height: mixins.fs(24px);
+        padding: 10px 20px;
+    }
+}
+
+.consentCheckboxWrapper {
+    width: 100%;
+    padding: 14px 16px;
+    background-color: colors.$white;
+    border: 1.5px solid colors.$grey2;
+    border-radius: 12px;
+    box-sizing: border-box;
+
+    @media (min-width: breakpoints.$desktop) {
+        padding: 18px 24px;
+    }
+}
+
+.consentCheckbox {
+    font-size: mixins.fs(16px);
+    line-height: mixins.fs(24px);
+    color: colors.$almost-black;
+
+    @media (min-width: breakpoints.$desktop) {
+        font-size: mixins.fs(18px);
+        line-height: mixins.fs(27px);
+    }
+}
+
+.validationError,
+.apiError {
+    width: 100%;
+    max-width: 920px;
+    margin: 0 0 16px;
+    padding: 12px 16px;
+    border-radius: 8px;
+    border: 1.5px solid colors.$red;
+    background-color: colors.$white;
+    font-family: fonts.$source-sans-3, sans-serif;
+    font-size: mixins.fs(16px);
+    line-height: mixins.fs(24px);
+    font-weight: 600;
+    color: colors.$red;
+    text-align: left;
+    box-sizing: border-box;
+
+    @media (min-width: breakpoints.$desktop) {
+        font-size: mixins.fs(18px);
+        line-height: mixins.fs(26px);
+        padding: 14px 20px;
+    }
+}
+
+.validationError {
+    margin: 0;
+}
+
+.buttonsRow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    width: 100%;
+    max-width: 920px;
+
+    @media (min-width: breakpoints.$desktop) {
+        gap: 24px;
+    }
+}
+
 .startButton {
     min-height: 54px;
+    max-width: 100%;
     padding: 12px 24px;
     font-family: fonts.$source-sans-3, sans-serif;
     font-size: mixins.fs(18px);
@@ -101,11 +356,23 @@
     align-items: center;
     justify-content: center;
     gap: 12px;
+    white-space: normal;
+    text-align: center;
     cursor: pointer;
     transition: background-color 0.2s ease, transform 0.2s ease;
 
-    &:hover {
+    &:hover:not(:disabled) {
         background-color: colors.$grey4;
+    }
+
+    &:disabled {
+        opacity: 0.6;
+        cursor: not-allowed;
+    }
+
+    &:focus-visible {
+        outline: 2px solid colors.$violet;
+        outline-offset: 2px;
     }
 
     @media (min-width: breakpoints.$desktop) {
@@ -117,10 +384,49 @@
     }
 }
 
+.declineButton {
+    min-height: 54px;
+    max-width: 100%;
+    padding: 12px 24px;
+    font-family: fonts.$source-sans-3, sans-serif;
+    font-size: mixins.fs(18px);
+    line-height: mixins.fs(24px);
+    font-weight: 600;
+    background-color: colors.$grey5;
+    border: 2px solid colors.$grey2;
+    color: colors.$almost-black;
+    border-radius: 50px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    white-space: normal;
+    text-align: center;
+    cursor: pointer;
+    transition: background-color 0.2s ease, border-color 0.2s ease;
+
+    &:hover {
+        background-color: colors.$grey4;
+        border-color: colors.$almost-black;
+    }
+
+    &:focus-visible {
+        outline: 2px solid colors.$violet;
+        outline-offset: 2px;
+    }
+
+    @media (min-width: breakpoints.$desktop) {
+        min-height: 72px;
+        padding: 16px 32px;
+        font-size: mixins.fs(22px);
+        line-height: mixins.fs(30px);
+    }
+}
+
 .arrowIcon {
     width: 14px;
     height: 22px;
     object-fit: contain;
+    flex-shrink: 0;
 
     @media (min-width: breakpoints.$desktop) {
         width: 18px;

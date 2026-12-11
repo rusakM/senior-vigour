@@ -20,7 +20,9 @@ import {
     selectActivePoll,
     selectCurrentQuestion,
     selectCurrentQuestionIndex,
+    selectIsStartingPoll,
     selectIsSubmittingAnswer,
+    selectPollError,
     selectPollQuestions,
     selectSeniorDetails,
 } from '../../redux/poll/poll.selectors';
@@ -32,6 +34,7 @@ import {
     submitAnswerStart,
 } from '../../redux/poll/poll.actions';
 import { PollStatusEnum } from '../../types/poll';
+import type { SurveyConsentSubmissionPayload } from '../../types/rodo.contract';
 import { UserRoleEnum } from '../../types/user';
 
 import styles from './questionnaire.module.scss';
@@ -60,7 +63,9 @@ const Questionnaire: FC<QuestionnaireProps> = ({
     const questions = useAppSelector(selectPollQuestions);
     const currentQuestion = useAppSelector(selectCurrentQuestion);
     const currentQuestionIndex = useAppSelector(selectCurrentQuestionIndex);
+    const isStartingPoll = useAppSelector(selectIsStartingPoll);
     const isSubmittingAnswer = useAppSelector(selectIsSubmittingAnswer);
+    const pollError = useAppSelector(selectPollError);
     const seniorDetails = useAppSelector(selectSeniorDetails);
 
     const [initialFinishedPollId] = useState<string | null>(() =>
@@ -131,11 +136,18 @@ const Questionnaire: FC<QuestionnaireProps> = ({
 
     const effectiveSeniorDetails = isStaleCompletedPoll ? null : seniorDetails;
 
-    const handleStartTest = () => {
+    const handleStartTest = (consent?: SurveyConsentSubmissionPayload) => {
         if (onStartTest) {
             onStartTest();
         }
-        dispatch(startPollStart(effectiveSeniorDetails ?? undefined));
+        const payload =
+            effectiveSeniorDetails || consent
+                ? {
+                      ...(effectiveSeniorDetails ?? {}),
+                      ...(consent ? { consent } : {}),
+                  }
+                : undefined;
+        dispatch(startPollStart(payload));
     };
 
     const handleSubmitAnswer = (response: string) => {
@@ -220,7 +232,14 @@ const Questionnaire: FC<QuestionnaireProps> = ({
                                 onSubmitAnswer={handleSubmitAnswer}
                             />
                         ) : (
-                            <QuestionnaireIntroduction onStart={handleStartTest} />
+                            <QuestionnaireIntroduction
+                                requireConsent={!isMentor}
+                                onStart={handleStartTest}
+                                onDecline={handleBackToMaterials}
+                                isStarting={isStartingPoll}
+                                errorMessage={pollError}
+                                sessionKey={activePoll?._id ?? null}
+                            />
                         ))}
                 </div>
             </PrimaryContainer>

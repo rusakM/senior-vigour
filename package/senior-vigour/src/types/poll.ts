@@ -1,3 +1,5 @@
+import type { SurveyConsentSubmissionPayload } from './rodo.contract';
+
 export const QuestionTypeEnum = {
     IMG_CHOOSE: 'IMG_CHOOSE',
     MULTI_CHOOSE: 'MULTI_CHOOSE',
@@ -73,6 +75,7 @@ export interface IPlayerPoll {
 export interface IStartPollPayload {
     firstName?: string;
     lastName?: string;
+    consent?: SurveyConsentSubmissionPayload;
 }
 
 export interface ISubmitAnswerPayload {

@@ -20,6 +20,7 @@ import {
     QuestionCategoryEnum,
     QuestionTypeEnum,
 } from '../src/types/poll';
+import { ConsentMethodEnum } from '../src/types/rodo.contract';
 import { constantsUrls } from '../src/helpers/constants';
 
 const mockQuestions: IQuestion[] = [
@@ -421,6 +422,36 @@ describe('Poll Redux Module', () => {
     describe('Sagas', () => {
         it('startPoll saga starts poll and fetches questions on success', () => {
             const payload = { firstName: 'Anna', lastName: 'Kowalska' };
+            const gen = startPoll({
+                type: PollActionTypes.START_POLL_START,
+                payload,
+            });
+
+            expect(gen.next().value).toEqual(
+                call(Api.sendData, constantsUrls.Poll.start, payload, 'POST')
+            );
+            expect(gen.next(mockActivePoll).value).toEqual(
+                call(Api.getData, constantsUrls.Poll.questions)
+            );
+            expect(gen.next(mockQuestions).value).toEqual(
+                put(
+                    actions.startPollSuccess({
+                        activePoll: mockActivePoll,
+                        questions: mockQuestions,
+                    })
+                )
+            );
+            expect(gen.next().done).toBe(true);
+        });
+
+        it('startPoll saga forwards consent payload to POST /api/poll/start', () => {
+            const payload = {
+                consent: {
+                    accepted: true,
+                    method: ConsentMethodEnum.SENIOR_SELF_CHECKBOX,
+                    language: 'pl',
+                },
+            };
             const gen = startPoll({
                 type: PollActionTypes.START_POLL_START,
                 payload,

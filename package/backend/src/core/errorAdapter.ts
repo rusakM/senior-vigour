@@ -111,6 +111,8 @@ export namespace Poll {
         PLAYER_POLL_NOT_FOUND,
         POLL_ALREADY_FINISHED,
         SENIOR_DETAILS_REQUIRED,
+        CONSENT_REQUIRED,
+        CONSENT_WITHDRAWN,
     }
 
     export const Poll: { [key: string]: IError } = {
@@ -136,6 +138,18 @@ export namespace Poll {
             name: ErrorsEnum[ErrorsEnum.SENIOR_DETAILS_REQUIRED],
             httpCode: 422,
             message: 'Senior first name and last name are required.',
+            type: ErrorTypesEnum[ErrorTypesEnum.Error],
+        },
+        [ErrorsEnum.CONSENT_REQUIRED]: {
+            name: ErrorsEnum[ErrorsEnum.CONSENT_REQUIRED],
+            httpCode: 400,
+            message: 'Explicit consent is required.',
+            type: ErrorTypesEnum[ErrorTypesEnum.Error],
+        },
+        [ErrorsEnum.CONSENT_WITHDRAWN]: {
+            name: ErrorsEnum[ErrorsEnum.CONSENT_WITHDRAWN],
+            httpCode: 400,
+            message: 'Consent has been withdrawn or is no longer active.',
             type: ErrorTypesEnum[ErrorTypesEnum.Error],
         },
     };

@@ -73,6 +73,20 @@ describe('errorAdapter', () => {
             expect(error.httpCode).toBe(422);
             expect(error.message).toBe('Senior first name and last name are required.');
         });
+
+        it('should create an ApiError for CONSENT_REQUIRED', () => {
+            const error = Poll.createError(Poll.ErrorsEnum.CONSENT_REQUIRED);
+            expect(error).toBeInstanceOf(ApiError);
+            expect(error.httpCode).toBe(400);
+            expect(error.message).toBe('Explicit consent is required.');
+        });
+
+        it('should create an ApiError for CONSENT_WITHDRAWN', () => {
+            const error = Poll.createError(Poll.ErrorsEnum.CONSENT_WITHDRAWN);
+            expect(error).toBeInstanceOf(ApiError);
+            expect(error.httpCode).toBe(400);
+            expect(error.message).toBe('Consent has been withdrawn or is no longer active.');
+        });
     });
 
     describe('Services.createError', () => {

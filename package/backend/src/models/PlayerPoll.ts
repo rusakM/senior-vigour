@@ -1,6 +1,13 @@
 import { Schema, Document, model } from 'mongoose';
 
 import { Helper } from '../shared/defs';
+import {
+    ConsentMethod,
+    ConsentMethodEnum,
+    ConsentStatus,
+    ConsentStatusEnum,
+    SurveyConsentSubmissionPayload,
+} from '../shared/rodo.contract';
 import { SchemasGlobal } from '.';
 import { ConstantsCourse, ConstantsGlobal } from '../core/constants';
 
@@ -21,6 +28,10 @@ export interface ICategoryScore {
 export interface IPlayerPollBasic {
     answers?: IPlayerAnswer[];
     categoryScores?: ICategoryScore[];
+    consentGrantedAt?: string;
+    consentLanguage?: string;
+    consentMethod?: ConsentMethod;
+    consentStatus?: ConsentStatus;
     firstName: string;
     lastName: string;
     mentorId?: string;
@@ -68,6 +79,20 @@ const PlayerPollSchema = new Schema<IDBPlayerPoll>(
                 },
             },
         ],
+        consentGrantedAt: {
+            type: String,
+        },
+        consentLanguage: {
+            type: String,
+        },
+        consentMethod: {
+            type: String,
+            enum: Object.values(ConsentMethodEnum),
+        },
+        consentStatus: {
+            type: String,
+            enum: Object.values(ConsentStatusEnum),
+        },
         firstName: {
             type: String,
             required: true,
@@ -109,6 +134,7 @@ export const PlayerPoll = model<IDBPlayerPoll>(
 );
 
 export interface StartPollDTO {
+    consent?: SurveyConsentSubmissionPayload;
     firstName?: string;
     lastName?: string;
     playerId: string;
