@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import { addMinutes, isAfter, isBefore } from 'date-fns';
 import * as model from '../models/Account';
 export import Model = model;
@@ -38,7 +39,7 @@ export namespace helpers {
     }
 
     export function generateVerificationCode(): string {
-        return String(Helper.generateHumanReadableCode()).substring(0, 6);
+        return crypto.randomInt(100000, 1000000).toString();
     }
 
     export function secureOutput(user: Model.IAccount): Model.SecuredAccount {
@@ -147,9 +148,7 @@ export namespace helpers {
         input: Model.UpdateAccountInput
     ): Promise<Model.IAccount | null> {
         if (input?.email && user.email !== input.email) {
-            throw errorsAdapter.Global.createError(errorsAdapter.Global.ErrorsEnum.USER_WITH_EMAIL_NOT_FOUND, {
-                email: input.email,
-            });
+            throw errorsAdapter.Global.createError(errorsAdapter.Global.ErrorsEnum.USER_WITH_EMAIL_NOT_FOUND);
         }
 
         if (input?.isEnabled === false) {

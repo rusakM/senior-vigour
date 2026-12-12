@@ -68,7 +68,7 @@ export namespace Options {
     export const dbSchema: SchemaOptions = {
         ...virtuals,
         ...timestamps,
-        strict: false,
+        strict: true,
     };
 }
 

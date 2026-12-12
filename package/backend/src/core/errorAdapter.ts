@@ -198,6 +198,7 @@ export namespace Global {
         INVALID_RECOVERY_CODE,
         INVALID_TOKEN_PAYLOAD,
         NEED_PASSWORD_RESET,
+        TOO_MANY_REQUESTS,
         VERIFICATION_CODE_EXPIRED,
     }
 
@@ -278,6 +279,12 @@ export namespace Global {
             name: ErrorsEnum[ErrorsEnum.NEED_PASSWORD_RESET],
             httpCode: 422,
             message: 'The password must be changed.',
+            type: ErrorTypesEnum[ErrorTypesEnum.Error],
+        },
+        [ErrorsEnum.TOO_MANY_REQUESTS]: {
+            name: ErrorsEnum[ErrorsEnum.TOO_MANY_REQUESTS],
+            httpCode: 429,
+            message: 'Too many requests. Please try again later.',
             type: ErrorTypesEnum[ErrorTypesEnum.Error],
         },
         [ErrorsEnum.VERIFICATION_CODE_EXPIRED]: {

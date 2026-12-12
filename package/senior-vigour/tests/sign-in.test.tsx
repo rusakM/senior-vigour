@@ -8,7 +8,6 @@ import { store } from '../src/redux/store';
 import SignIn from '../src/pages/sign-in/sign-in';
 import { checkEmailFailure, checkEmailSuccess } from '../src/redux/user/user.actions';
 import { UserActionTypes } from '../src/redux/user/user.types';
-import { ERRORS_ENUM } from '../src/api/user.api';
 
 vi.mock('@tolgee/react', async (importOriginal) => {
     const actual = await importOriginal<typeof import('@tolgee/react')>();
@@ -116,7 +115,7 @@ describe('SignIn Page Component', () => {
         expect(testStore.getState().user.isFetching).toBe(true);
     });
 
-    it('navigates to /signup when checkEmail fails with USER_WITH_EMAIL_NOT_FOUND (404)', async () => {
+    it('displays unified rate-limit error and stays on /signin when checkEmail fails with TOO_MANY_REQUESTS (429)', async () => {
         const testStore = configureStore({ reducer: rootReducer });
 
         render(
@@ -134,12 +133,15 @@ describe('SignIn Page Component', () => {
         const logInBtn = within(main).getByRole('button', { name: /^log in$/i });
         fireEvent.click(logInBtn);
 
-        // Simulate saga failure with USER_WITH_EMAIL_NOT_FOUND
-        testStore.dispatch(checkEmailFailure(ERRORS_ENUM.USER_WITH_EMAIL_NOT_FOUND));
+        testStore.dispatch(checkEmailFailure('TOO_MANY_REQUESTS'));
 
         await waitFor(() => {
-            expect(mockedNavigate).toHaveBeenCalledWith('/signup');
+            expect(within(main).getByRole('alert')).toHaveTextContent(
+                /too many attempts/i
+            );
         });
+        expect(mockedNavigate).not.toHaveBeenCalledWith('/signup');
+        expect(mockedNavigate).not.toHaveBeenCalledWith('/confirm');
     });
 
     it('navigates to /confirm when checkEmail succeeds (200)', async () => {

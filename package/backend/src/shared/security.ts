@@ -6,18 +6,35 @@ import { IDecodedToken } from '../shared/defs';
 import { ConstantsEnv, ConstantsGlobal } from '../core/constants';
 import { correlationContext } from './correlation.context';
 
+const MAX_REFRESH_GRACE_SECONDS = 7 * 24 * 60 * 60;
+
+interface TokenVerifyOptions extends jwt.VerifyOptions {
+    maxGracePeriodSeconds?: number;
+}
+
 function validateToken(token: string) {
     validateTokenAndGetPayload(token);
 }
 
-function validateTokenAndGetPayload(token: string, options?: any): any {
+function validateTokenAndGetPayload(token: string, options?: TokenVerifyOptions): any {
     const secret = ConstantsEnv.Main.JWT_SECRET;
     let response: any;
+    const { maxGracePeriodSeconds, ...jwtOptions } = options || {};
 
-    jwt.verify(token, secret, options, (error, data) => {
+    jwt.verify(token, secret, jwtOptions, (error, data) => {
         if (error) throw error;
         response = data;
     });
+
+    if (jwtOptions.ignoreExpiration && typeof maxGracePeriodSeconds === 'number') {
+        if (!response || typeof response.exp !== 'number') {
+            throw new Error('Refresh token expiration is missing.');
+        }
+        const nowSeconds = Math.floor(Date.now() / 1000);
+        if (nowSeconds - response.exp > maxGracePeriodSeconds) {
+            throw new Error('Refresh token grace period exceeded.');
+        }
+    }
 
     return response;
 }
@@ -40,12 +57,15 @@ function retractRequestToken(request: any): string {
     return token;
 }
 
-function processValidateAuthenticatedRequest(errorCode: number, request: any, response: any, next: any, options?: any) {
+function processValidateAuthenticatedRequest(errorCode: number, request: any, response: any, next: any, options?: TokenVerifyOptions) {
     request.params.userId = undefined;
     request.params.role = undefined;
 
     try {
         const payload = validateTokenAndGetPayload(retractRequestToken(request), options);
+        if (!payload?.id) {
+            throw new Error('Invalid token payload.');
+        }
         request.params.userId = payload.id;
         request.params.role = payload.role;
 
@@ -108,6 +128,7 @@ export namespace security {
     export function validateRefreshRequest(request: any, response: any, next: any) {
         processValidateAuthenticatedRequest(403, request, response, next, {
             ignoreExpiration: true,
+            maxGracePeriodSeconds: MAX_REFRESH_GRACE_SECONDS,
         });
     }
 

@@ -9,15 +9,7 @@ import { UPLOAD_MAX_ALLOWED_FILES, UPLOAD_MAX_ALLOWED_FILES_SIZE } from '../core
 function prepareResponse(response: any, data: any, responseSender: () => void, err?: ResponseError, non200Status?: number) {
     if (err) {
         response.status(err.status);
-        if (err.error) {
-            response.json({
-                error: err.message,
-                original: err.error.name,
-                stack: err.error.stack,
-            });
-        } else {
-            response.json({ error: err.message });
-        }
+        response.json({ error: err.message });
     } else {
         if (data) {
             response.status(non200Status ?? 200);

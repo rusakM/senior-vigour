@@ -18,7 +18,6 @@ import {
     selectLoginEmail,
     selectUserError,
 } from '../../redux/user/user.selectors';
-import { ERRORS_ENUM } from '../../api/user.api';
 
 import LogIllustration from '../../assets/sign-in/log.svg';
 import styles from './sign-in.module.scss';
@@ -49,18 +48,11 @@ const SignIn: FC<SignInProps> = ({ onSubmitEmail }) => {
     }, [currentUser, navigate]);
 
     // Handle checkEmail response:
-    // 200 (success) -> navigate to Confirm
-    // 404 / USER_WITH_EMAIL_NOT_FOUND (error) -> navigate to SignUp
+    // 200 (success) -> navigate to Confirm (unified anti-enumeration flow)
     useEffect(() => {
         if (!loginStarted || isLoadingData) return;
 
-        if (
-            loginError === ERRORS_ENUM.USER_WITH_EMAIL_NOT_FOUND ||
-            loginError.includes('USER_WITH_EMAIL_NOT_FOUND') ||
-            loginError.includes('not exist')
-        ) {
-            navigate(constantsUrls.LandingPage.signUp);
-        } else if (!loginError && loginEmail) {
+        if (!loginError && loginEmail) {
             navigate(constantsUrls.LandingPage.confirm);
         }
     }, [loginStarted, isLoadingData, loginError, loginEmail, navigate]);
@@ -110,12 +102,7 @@ const SignIn: FC<SignInProps> = ({ onSubmitEmail }) => {
     };
 
     const apiErrorMessage =
-        !emailError &&
-        loginStarted &&
-        loginError &&
-        loginError !== ERRORS_ENUM.USER_WITH_EMAIL_NOT_FOUND &&
-        !loginError.includes('USER_WITH_EMAIL_NOT_FOUND') &&
-        !loginError.includes('not exist')
+        !emailError && loginStarted && loginError
             ? mapUserApiError(loginError, t, 'email')
             : null;
 

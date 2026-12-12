@@ -89,10 +89,11 @@ describe('account.service', () => {
     });
 
     describe('helpers.generateVerificationCode', () => {
-        it('should generate a 6-character verification code', () => {
+        it('should generate a 6-digit numeric verification code in [100000..999999]', () => {
             const code = helpers.generateVerificationCode();
-            expect(typeof code).toBe('string');
-            expect(code.length).toBe(6);
+            expect(code).toMatch(/^\d{6}$/);
+            expect(Number(code)).toBeGreaterThanOrEqual(100000);
+            expect(Number(code)).toBeLessThanOrEqual(999999);
         });
     });
 

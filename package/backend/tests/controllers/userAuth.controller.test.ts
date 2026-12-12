@@ -283,16 +283,19 @@ describe('userAuth.controller', () => {
     });
 
     describe('login', () => {
-        it('should throw USER_WITH_EMAIL_NOT_FOUND when email does not exist', async () => {
+        it('should return unified 200 Verification required without sending email when account does not exist or is disabled', async () => {
             const { req, res } = createMockReqRes({
                 body: { email: 'notfound@example.com' },
             });
 
             vi.spyOn(accountService.DB, 'findByEmail').mockResolvedValue(null);
+            const sendSpy = vi.spyOn(mailService.Email.prototype, 'sendVerificationCode');
 
-            await expect(login(req, res)).rejects.toSatisfy((err: ApiError) => {
-                return err.httpCode === 404 && err.message === 'User with such email does not exist.';
-            });
+            await login(req, res);
+
+            expect(sendSpy).not.toHaveBeenCalled();
+            expect(res.status).toHaveBeenCalledWith(200);
+            expect(res.json).toHaveBeenCalledWith({ message: 'Verification required' });
         });
 
         it('should generate verification code, update user and return 200 on login', async () => {
@@ -323,6 +326,35 @@ describe('userAuth.controller', () => {
             expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ message: 'Verification required' }));
         });
 
+        it('should omit verificationCode from login response when NODE_ENV is not test', async () => {
+            const origEnv = process.env.NODE_ENV;
+            process.env.NODE_ENV = 'development';
+
+            try {
+                const { req, res } = createMockReqRes({
+                    body: { email: 'user@example.com' },
+                });
+
+                const user = {
+                    _id: 'user123',
+                    email: 'user@example.com',
+                    userInterfaceLanguage: ConstantsGlobal.App.USER_INTERFACE_LANGUAGES.pl,
+                    verificationCodes: [],
+                } as unknown as accountService.Model.IAccount;
+
+                vi.spyOn(accountService.DB, 'findByEmail').mockResolvedValue(user);
+                vi.spyOn(accountService.helpers, 'generateVerificationCode').mockReturnValue('999888');
+                vi.spyOn(accountService.DB, 'update').mockResolvedValue(user);
+                vi.spyOn(mailService.Email.prototype, 'sendVerificationCode').mockImplementation(() => Promise.resolve());
+
+                await login(req, res);
+
+                expect(res.json).toHaveBeenCalledWith({ message: 'Verification required' });
+            } finally {
+                process.env.NODE_ENV = origEnv;
+            }
+        });
+
         it('should call sendVerificationCode with user.userInterfaceLanguage and register flag false', async () => {
             const { req, res } = createMockReqRes({
                 body: { email: 'user@example.com' },
@@ -347,7 +379,7 @@ describe('userAuth.controller', () => {
     });
 
     describe('confirm', () => {
-        it('should throw USER_WITH_EMAIL_NOT_FOUND if user is not found', async () => {
+        it('should throw INCORRECT_VERIFICATION_CODE (403) without email PII if user is not found', async () => {
             const { req, res } = createMockReqRes({
                 body: { email: 'missing@example.com', verificationCode: '123456' },
             });
@@ -355,7 +387,7 @@ describe('userAuth.controller', () => {
             vi.spyOn(accountService.DB, 'findByEmail').mockResolvedValue(null);
 
             await expect(confirm(req, res)).rejects.toSatisfy((err: ApiError) => {
-                return err.httpCode === 404;
+                return err.httpCode === 403 && err.name === 'INCORRECT_VERIFICATION_CODE' && !err.data;
             });
         });
 
@@ -390,22 +422,54 @@ describe('userAuth.controller', () => {
     });
 
     describe('refreshToken', () => {
-        it('should throw INCORRECT_TOKEN_PAYLOAD if params are missing', () => {
+        it('should throw INCORRECT_TOKEN_PAYLOAD if params are missing', async () => {
             const { req, res } = createMockReqRes({ params: {} });
 
-            expect(() => refreshToken(req, res)).toThrow();
+            await expect(refreshToken(req, res)).rejects.toSatisfy((err: ApiError) => {
+                return err.httpCode === 400;
+            });
         });
 
-        it('should return a new token when userId and role params are provided', () => {
+        it('should reject refresh when account is missing, disabled or unconfirmed', async () => {
             const { req, res } = createMockReqRes({
                 params: { userId: 'user123', role: ConstantsGlobal.Account.ROLES_ENUM.SENIOR } as unknown as Record<string, string>,
             });
 
-            refreshToken(req, res);
+            vi.spyOn(accountService.DB.Find, 'byId').mockResolvedValue({
+                _id: 'user123',
+                isEnabled: false,
+                confirmed: true,
+                role: ConstantsGlobal.Account.ROLES_ENUM.SENIOR,
+            } as unknown as accountService.Model.IAccount);
 
+            await expect(refreshToken(req, res)).rejects.toSatisfy((err: ApiError) => {
+                return err.httpCode === 403;
+            });
+        });
+
+        it('should return a new token signed with DB role when account is active and confirmed', async () => {
+            const { req, res } = createMockReqRes({
+                params: { userId: 'user123', role: ConstantsGlobal.Account.ROLES_ENUM.MENTOR } as unknown as Record<string, string>,
+            });
+
+            vi.spyOn(accountService.DB.Find, 'byId').mockResolvedValue({
+                _id: 'user123',
+                isEnabled: true,
+                confirmed: true,
+                role: ConstantsGlobal.Account.ROLES_ENUM.SENIOR,
+            } as unknown as accountService.Model.IAccount);
+
+            const tokenSpy = vi.spyOn(security, 'generateSpecificToken').mockReturnValue('fresh-jwt');
+
+            await refreshToken(req, res);
+
+            expect(tokenSpy).toHaveBeenCalledWith(
+                { id: 'user123', role: ConstantsGlobal.Account.ROLES_ENUM.SENIOR },
+                '7d'
+            );
             expect(res.status).toHaveBeenCalledWith(200);
             expect(res.json).toHaveBeenCalledWith({
-                token: expect.any(String),
+                token: 'fresh-jwt',
             });
         });
     });

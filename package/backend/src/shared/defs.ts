@@ -94,6 +94,10 @@ export namespace Helper {
         return ConstantsEnv.Main.APP_MODE !== ConstantsEnv.APP_MODES.PRODUCTION;
     }
 
+    export function shouldExposeTestOtp() {
+        return process.env.NODE_ENV === 'test' && isTestModeEnabled();
+    }
+
     export function removePassword(payload: any) {
         const { password, ...rest } = payload;
         return rest;
@@ -109,7 +113,7 @@ export namespace Helper {
     }
 
     export function generateRandomString() {
-        return crypto.randomBytes(6).toString('utf-8');
+        return crypto.randomBytes(12).toString('hex');
     }
 
     export function prepareTableName(originalName: string) {
@@ -118,7 +122,7 @@ export namespace Helper {
     }
 
     export function generateHumanReadableCode() {
-        return Number('0x' + crypto.randomBytes(4).toString('hex'));
+        return crypto.randomInt(100000, 1000000);
     }
 
     export function enumToObject<T extends Record<string, V>, V extends string>(e: T): { [key in V]: V } {
