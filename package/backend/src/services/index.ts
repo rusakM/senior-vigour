@@ -6,6 +6,7 @@ import * as mailService from './mail.service';
 import * as materialService from './material.service';
 import * as questionService from './question.service';
 import * as playerPollService from './playerPoll.service';
+import * as retentionService from './retention.service';
 
 export {
     accountService,
@@ -14,6 +15,7 @@ export {
     materialService,
     playerPollService,
     questionService,
+    retentionService,
     templateService,
     translationsService,
 };

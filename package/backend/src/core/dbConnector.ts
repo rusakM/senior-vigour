@@ -44,6 +44,13 @@ export interface IDbConnector<IModel extends SchemasGlobal.Schemas.IDocument, TI
     delete: (id: string) => Promise<boolean>;
 
     /**
+     * Deletes multiple documents matching the given query conditions.
+     * @param conditions - The query conditions to match.
+     * @returns The number of deleted documents.
+     */
+    deleteMany: (conditions: QueryFilter<IModel>) => Promise<number>;
+
+    /**
      * Methods for finding documents in the database.
      */
     Find: IFindMethods<IModel, TIndexes>;
@@ -195,6 +202,16 @@ export class DbConnector<IDBModel extends Document, IModel extends SchemasGlobal
         } catch (error) {
             console.error(`${this.errorMsg} deleting item (id: ${id}):`, error);
             return false;
+        }
+    }
+
+    public async deleteMany(conditions: QueryFilter<IModel>): Promise<number> {
+        try {
+            const result = await this.Model.deleteMany(conditions as QueryFilter<IDBModel>).exec();
+            return result.deletedCount ?? 0;
+        } catch (error) {
+            console.error(`${this.errorMsg} deleting items:`, error);
+            return 0;
         }
     }
 

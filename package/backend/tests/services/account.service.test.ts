@@ -1,7 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { DB, helpers, Model } from '../../src/services/account.service';
-import { ConstantsGlobal } from '../../src/core/constants';
+import { playerPollService } from '../../src/services';
+import { ConstantsCourse, ConstantsGlobal } from '../../src/core/constants';
 import { ApiError } from '../../src/core/errorAdapter';
+import { ConsentMethodEnum, ConsentStatusEnum } from '../../src/shared/rodo.contract';
 
 describe('account.service', () => {
     beforeEach(() => {
@@ -243,35 +245,125 @@ describe('account.service', () => {
     });
 
     describe('helpers.deactivateUserAccount', () => {
-        it('should call DB.update with deactivated user payload and return updated account', async () => {
-            const deactivatedAccount: Model.IAccount = {
-                _id: 'user123',
-                cookiesAgreement: false,
-                confirmed: false,
-                email: '',
-                firstName: '',
-                isEnabled: false,
-                lastName: '',
-                latestUserAgentData: '',
-                rodoAgreement: false,
-                verificationCodes: [],
-            };
-            const updateSpy = vi.spyOn(DB, 'update').mockResolvedValue(deactivatedAccount);
+        it('should cascade-delete player polls, hard-delete account, and return cleared non-PII summary', async () => {
+            const deletePollsSpy = vi.spyOn(playerPollService.DB, 'deleteMany').mockResolvedValue(2);
+            const deleteAccountSpy = vi.spyOn(DB, 'delete').mockResolvedValue(true);
 
             const result = await helpers.deactivateUserAccount('user123');
 
-            expect(updateSpy).toHaveBeenCalledWith('user123', {
+            expect(deletePollsSpy).toHaveBeenCalledWith({
+                $or: [{ playerId: 'user123' }, { mentorId: 'user123' }],
+            });
+            expect(deleteAccountSpy).toHaveBeenCalledWith('user123');
+            expect(result).toEqual({
+                _id: 'user123',
                 cookiesAgreement: false,
                 confirmed: false,
+                countryCode: '',
                 email: '',
                 firstName: '',
                 isEnabled: false,
                 lastName: '',
-                latestUserAgentData: '',
                 rodoAgreement: false,
-                verificationCodes: [],
             });
-            expect(result).toEqual(deactivatedAccount);
+        });
+    });
+
+    describe('helpers.exportUserData', () => {
+        it('should throw USER_NOT_FOUND when account does not exist', async () => {
+            vi.spyOn(DB.Find, 'byId').mockResolvedValue(null);
+            const byQuerySpy = vi.spyOn(playerPollService.DB.Find, 'byQuery');
+
+            await expect(helpers.exportUserData('missing-user')).rejects.toMatchObject({
+                name: 'USER_NOT_FOUND',
+                httpCode: 404,
+            });
+            expect(byQuerySpy).not.toHaveBeenCalled();
+        });
+
+        it('should export sanitized account and own/mentored assessments while stripping verificationCodes and internal fields', async () => {
+            const user: Model.IAccount = {
+                _id: 'user123',
+                cookiesAgreement: true,
+                confirmed: true,
+                countryCode: 'PL',
+                email: 'jan@example.com',
+                firstName: 'Jan',
+                inactivityNotifiedAt: '2026-11-01T00:00:00.000Z',
+                isEnabled: true,
+                lastName: 'Kowalski',
+                latestUserAgentData: 'Mozilla/5.0',
+                failedLoginAttempts: 1,
+                rodoAgreement: true,
+                rodoAgreementAcceptedAt: '2026-01-01T10:00:00.000Z',
+                rodoAgreementLocale: 'pl',
+                role: ConstantsGlobal.Account.ROLES_ENUM.SENIOR,
+                userInterfaceLanguage: ConstantsGlobal.App.USER_INTERFACE_LANGUAGES.pl,
+                verificationCodes: [{ value: '999999', createdAt: '2026-12-10T10:00:00.000Z' }],
+            };
+
+            const poll: playerPollService.Model.IPlayerPoll = {
+                _id: 'poll-1',
+                __v: 0,
+                playerId: 'user123',
+                mentorId: 'mentor-1',
+                firstName: 'Jan',
+                lastName: 'Kowalski',
+                status: ConstantsCourse.Game.STATUS_ENUM.FINISHED,
+                score: 4,
+                categoryScores: [
+                    { category: ConstantsCourse.Module.CATEGORY.MENTAL_HEALTH, points: 4 },
+                ],
+                answers: [{ questionNumber: 1, points: 1, response: '1' }],
+                consentStatus: ConsentStatusEnum.GRANTED,
+                consentGrantedAt: '2026-12-01T10:00:00.000Z',
+                consentMethod: ConsentMethodEnum.EDUCATOR_PAPER_STATEMENT,
+                consentLanguage: 'pl',
+                paperDocumentReference: 'DOC-42',
+                createdAt: new Date('2026-12-01T10:00:00.000Z'),
+                updatedAt: new Date('2026-12-01T10:05:00.000Z'),
+            };
+
+            vi.spyOn(DB.Find, 'byId').mockResolvedValue(user);
+            const byQuerySpy = vi
+                .spyOn(playerPollService.DB.Find, 'byQuery')
+                .mockResolvedValue([poll]);
+
+            const exported = await helpers.exportUserData('user123');
+
+            expect(byQuerySpy).toHaveBeenCalledWith({
+                $or: [{ playerId: 'user123' }, { mentorId: 'user123' }],
+            });
+            expect(exported.exportedAt).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/);
+            expect(exported.account).toEqual(helpers.secureOutput(user));
+            expect((exported.account as unknown as Record<string, unknown>).verificationCodes).toBeUndefined();
+            expect((exported.account as unknown as Record<string, unknown>).latestUserAgentData).toBeUndefined();
+            expect((exported.account as unknown as Record<string, unknown>).inactivityNotifiedAt).toBeUndefined();
+
+            expect(exported.assessments).toEqual([
+                {
+                    _id: 'poll-1',
+                    createdAt: new Date('2026-12-01T10:00:00.000Z'),
+                    updatedAt: new Date('2026-12-01T10:05:00.000Z'),
+                    firstName: 'Jan',
+                    lastName: 'Kowalski',
+                    status: ConstantsCourse.Game.STATUS_ENUM.FINISHED,
+                    score: 4,
+                    categoryScores: [
+                        { category: ConstantsCourse.Module.CATEGORY.MENTAL_HEALTH, points: 4 },
+                    ],
+                    consentStatus: ConsentStatusEnum.GRANTED,
+                    consentGrantedAt: '2026-12-01T10:00:00.000Z',
+                    consentMethod: ConsentMethodEnum.EDUCATOR_PAPER_STATEMENT,
+                    consentLanguage: 'pl',
+                    paperDocumentReference: 'DOC-42',
+                },
+            ]);
+            const exportedAssessment = exported.assessments[0] as unknown as Record<string, unknown>;
+            expect(exportedAssessment.answers).toBeUndefined();
+            expect(exportedAssessment.playerId).toBeUndefined();
+            expect(exportedAssessment.mentorId).toBeUndefined();
+            expect(exportedAssessment.__v).toBeUndefined();
         });
     });
 

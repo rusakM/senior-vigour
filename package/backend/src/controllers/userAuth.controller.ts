@@ -84,6 +84,14 @@ export async function updateAccount(req: Request, res: Response) {
     return appResponse.prepareJsonResponse(res, accountService.helpers.secureOutput(updatedUser));
 }
 
+export async function exportUserData(req: Request, res: Response) {
+    const userId = req.params.userId?.toString();
+    if (!userId) throw errorsAdapter.Global.createError(errorsAdapter.Global.ErrorsEnum.INCORRECT_TOKEN_PAYLOAD);
+
+    const exportPayload = await accountService.helpers.exportUserData(userId);
+    return appResponse.prepareJsonResponse(res, exportPayload);
+}
+
 export default function setup(router: Router) {
     router.post(appRoute.getMap().user.auth.login, accountValidation.validateLogin, login);
     router.post(appRoute.getMap().user.auth.register, accountValidation.validateRegister, register);
@@ -91,4 +99,5 @@ export default function setup(router: Router) {
     router.post(appRoute.getMap().user.auth.refresh, security.validateRefreshRequest, refreshToken);
     router.patch(appRoute.getMap().user.auth.edit, security.validateAuthenticatedRequest, accountValidation.editAccount, updateAccount);
     router.get(appRoute.getMap().user.auth.me, security.validateAuthenticatedRequest, getCurrentUser);
+    router.get(appRoute.getMap().user.auth.privacyExport, security.validateAuthenticatedRequest, exportUserData);
 }

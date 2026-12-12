@@ -1,5 +1,6 @@
 import type { UnknownAction } from '@reduxjs/toolkit';
 import { type IPollState, PollActionTypes } from './poll.types';
+import { UserActionTypes } from '../user/user.types';
 import type { IPlayerPoll, IQuestion, ISeniorDetails } from '../../types/poll';
 import type { ConsentSummaryItem } from '../../types/rodo.contract';
 
@@ -203,6 +204,8 @@ const pollReducer = (
                 error: null,
             };
         case PollActionTypes.RESET_POLL_STATE:
+        case UserActionTypes.SIGN_OUT:
+        case UserActionTypes.DISABLE_USER_SUCCESS:
             return INITIAL_STATE;
         default:
             return state;

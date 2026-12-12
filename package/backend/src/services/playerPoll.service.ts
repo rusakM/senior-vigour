@@ -320,7 +320,7 @@ export namespace Helpers {
 
         return await DB.update(playerPoll._id!, {
             ...playerPoll,
-            answers,
+            answers: isFinished ? [] : answers,
             categoryScores,
             score,
             status,

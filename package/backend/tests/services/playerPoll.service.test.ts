@@ -478,7 +478,7 @@ describe('playerPoll.service', () => {
             expect(ecologyScore?.points).toBe(0);
         });
 
-        it('should award 0 points for an incorrect answer and mark status as FINISHED when all questions are answered', async () => {
+        it('should award 0 points for an incorrect answer, mark status as FINISHED, persist categoryScores/score, and clear answers when all questions are answered', async () => {
             const existingPollWithOneAnswer: Model.IPlayerPoll = {
                 _id: 'poll-1',
                 playerId: 'senior-1',
@@ -515,7 +515,7 @@ describe('playerPoll.service', () => {
                 mockQuestion2,
             ]);
             vi.spyOn(DB.Find, 'byId').mockResolvedValue(existingPollWithOneAnswer);
-            vi.spyOn(DB, 'update').mockImplementation(async (_id, payload) => ({
+            const updateSpy = vi.spyOn(DB, 'update').mockImplementation(async (_id, payload) => ({
                 ...existingPollWithOneAnswer,
                 ...payload,
             }));
@@ -528,10 +528,27 @@ describe('playerPoll.service', () => {
                 respondAt: '2026-10-20T18:01:00.000Z',
             });
 
+            expect(updateSpy).toHaveBeenCalledWith(
+                'poll-1',
+                expect.objectContaining({
+                    status: ConstantsCourse.Game.STATUS_ENUM.FINISHED,
+                    score: 1,
+                    answers: [],
+                })
+            );
             expect(result?.score).toBe(1);
             expect(result?.status).toBe(ConstantsCourse.Game.STATUS_ENUM.FINISHED);
-            expect(result?.answers).toHaveLength(2);
-            expect(result?.answers?.[1].points).toBe(0);
+            expect(result?.answers).toEqual([]);
+            expect(
+                result?.categoryScores?.find(
+                    (cs) => cs.category === ConstantsCourse.Module.CATEGORY.MENTAL_HEALTH
+                )?.points
+            ).toBe(1);
+            expect(
+                result?.categoryScores?.find(
+                    (cs) => cs.category === ConstantsCourse.Module.CATEGORY.ECOLOGY
+                )?.points
+            ).toBe(0);
         });
 
         it('should overwrite previous answer for the same questionNumber and recalculate total and category scores accurately', async () => {

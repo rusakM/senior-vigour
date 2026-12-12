@@ -64,6 +64,7 @@ export const User = {
     confirm: "/api/user/auth/confirm",
     edit: "/api/user/auth/edit",
     me: "/api/user/auth/me",
+    privacyExport: "/api/user/privacy/export",
     refreshToken: "/api/user/auth/refresh-token",
     signUp: "/api/user/auth/register",
     stats: "/api/user/stats",

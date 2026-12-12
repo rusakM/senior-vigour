@@ -3,6 +3,7 @@ import { call, put } from 'redux-saga/effects';
 import * as actions from '../src/redux/poll/poll.actions';
 import pollReducer, { INITIAL_STATE } from '../src/redux/poll/poll.reducer';
 import { PollActionTypes, type IPollState } from '../src/redux/poll/poll.types';
+import { UserActionTypes } from '../src/redux/user/user.types';
 import * as selectors from '../src/redux/poll/poll.selectors';
 import {
     startPoll,
@@ -462,6 +463,37 @@ describe('Poll Redux Module', () => {
             );
             expect(clearedFeedback.consentError).toBeNull();
             expect(clearedFeedback.lastWithdrawnConsentId).toBeNull();
+        });
+
+        it('resets state to INITIAL_STATE on SIGN_OUT and DISABLE_USER_SUCCESS', () => {
+            const populatedState: IPollState = {
+                ...INITIAL_STATE,
+                questions: mockQuestions,
+                currentQuestionIndex: 1,
+                activePoll: mockActivePoll,
+                playerPolls: [mockActivePoll],
+                seniorDetails: { firstName: 'Jan', lastName: 'Kowalski' },
+                isFetchingQuestions: true,
+                isFetchingPlayerPoll: true,
+                isFetchingPlayerPolls: true,
+                isStartingPoll: true,
+                isSubmittingAnswer: true,
+                error: 'Some poll error',
+                myConsents: [mockGrantedConsent],
+                isFetchingConsents: true,
+                isWithdrawingConsent: true,
+                consentError: 'Some consent error',
+                lastWithdrawnConsentId: 'consent-1',
+            };
+
+            expect(
+                pollReducer(populatedState, { type: UserActionTypes.SIGN_OUT })
+            ).toEqual(INITIAL_STATE);
+            expect(
+                pollReducer(populatedState, {
+                    type: UserActionTypes.DISABLE_USER_SUCCESS,
+                })
+            ).toEqual(INITIAL_STATE);
         });
     });
 

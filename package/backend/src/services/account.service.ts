@@ -5,6 +5,7 @@ import { dbConnector } from '../core';
 import { ConstantsGlobal } from '../core/constants';
 import * as errorsAdapter from '../core/errorAdapter';
 import { Helper } from '../shared/defs';
+import { playerPollService } from '.';
 
 class dbConnectorAccount extends dbConnector<Model.IDBAccount, Model.IAccount, Model.TIndexes> {
     constructor() {
@@ -196,19 +197,73 @@ export namespace helpers {
         throw errorsAdapter.Global.createError(matchingCode ? errorsAdapter.Global.ErrorsEnum.VERIFICATION_CODE_EXPIRED : errorsAdapter.Global.ErrorsEnum.INCORRECT_VERIFICATION_CODE);
     }
 
+    /**
+     * Cascade-deletes all PlayerPolls owned/mentored by the user and hard-deletes the Account document.
+     */
     export async function deactivateUserAccount(userId: string): Promise<Model.IAccount | null> {
-        const userUpdate: Model.IAccount = {
+        await playerPollService.DB.deleteMany({
+            $or: [{ playerId: userId }, { mentorId: userId }],
+        });
+        await DB.delete(userId);
+
+        return {
+            _id: userId,
             cookiesAgreement: false,
             confirmed: false,
+            countryCode: '',
             email: '',
             firstName: '',
             isEnabled: false,
             lastName: '',
-            latestUserAgentData: '',
             rodoAgreement: false,
-            verificationCodes: [],
         };
+    }
 
-        return await DB.update(userId, userUpdate);
+    /**
+     * Exports sanitized account and assessment/consent data belonging to the authenticated user.
+     */
+    export async function exportUserData(userId: string): Promise<Model.UserDataExport> {
+        const user = await DB.Find.byId(userId);
+        if (!user) {
+            throw errorsAdapter.Global.createError(
+                errorsAdapter.Global.ErrorsEnum.USER_NOT_FOUND,
+                { userId }
+            );
+        }
+
+        const polls =
+            (await playerPollService.DB.Find.byQuery({
+                $or: [{ playerId: userId }, { mentorId: userId }],
+            })) ?? [];
+
+        const assessments: Model.UserDataExportAssessment[] = polls.map((poll) => ({
+            ...(poll._id !== undefined && { _id: poll._id }),
+            ...(poll.createdAt !== undefined && { createdAt: poll.createdAt }),
+            ...(poll.updatedAt !== undefined && { updatedAt: poll.updatedAt }),
+            firstName: poll.firstName,
+            lastName: poll.lastName,
+            status: poll.status,
+            ...(poll.score !== undefined && { score: poll.score }),
+            ...(poll.categoryScores !== undefined && { categoryScores: poll.categoryScores }),
+            ...(poll.consentStatus !== undefined && { consentStatus: poll.consentStatus }),
+            ...(poll.consentGrantedAt !== undefined && { consentGrantedAt: poll.consentGrantedAt }),
+            ...(poll.consentWithdrawnAt !== undefined && {
+                consentWithdrawnAt: poll.consentWithdrawnAt,
+            }),
+            ...(poll.consentMethod !== undefined && { consentMethod: poll.consentMethod }),
+            ...(poll.consentLanguage !== undefined && { consentLanguage: poll.consentLanguage }),
+            ...(poll.paperDocumentReference !== undefined && {
+                paperDocumentReference: poll.paperDocumentReference,
+            }),
+            ...(poll.withdrawalChannel !== undefined && {
+                withdrawalChannel: poll.withdrawalChannel,
+            }),
+        }));
+
+        return {
+            exportedAt: new Date().toISOString(),
+            account: helpers.secureOutput(user),
+            assessments,
+        };
     }
 }

@@ -46,6 +46,7 @@ export namespace appRoute {
                     edit: `${servicesPrefix.api}/user/auth/edit`,
                     login: `${servicesPrefix.api}/user/auth/login`,
                     me: `${servicesPrefix.api}/user/auth/me`,
+                    privacyExport: `${servicesPrefix.api}/user/privacy/export`,
                     refresh: `${servicesPrefix.api}/user/auth/refresh-token`,
                     register: `${servicesPrefix.api}/user/auth/register`,
                 },

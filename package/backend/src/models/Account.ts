@@ -2,9 +2,15 @@ import Joi from 'joi';
 import { Schema, Document, model } from 'mongoose';
 
 import { Helper } from '../shared/defs';
-import { RegisterLegalAcceptancePayload } from '../shared/rodo.contract';
+import {
+    ConsentMethod,
+    ConsentStatus,
+    ConsentSummaryItem,
+    RegisterLegalAcceptancePayload,
+} from '../shared/rodo.contract';
+import { ICategoryScore } from './PlayerPoll';
 import { SchemasGlobal } from './';
-import { ConstantsCountries, ConstantsGlobal } from '../core/constants';
+import { ConstantsCountries, ConstantsCourse, ConstantsGlobal } from '../core/constants';
 
 interface IVerificationCodes {
     createdAt?: string;
@@ -18,6 +24,7 @@ export interface IAccountBasic {
     email?: string;
     failedLoginAttempts?: number;
     firstName?: string;
+    inactivityNotifiedAt?: string;
     isEnabled?: boolean;
     lastName?: string;
     lastSeenAt?: string;
@@ -84,6 +91,30 @@ export interface VerificationRequiredResponse {
     verificationCode?: string;
 }
 
+export interface UserDataExportAssessment {
+    _id?: string;
+    createdAt?: Date | string;
+    updatedAt?: Date | string;
+    firstName: string;
+    lastName: string;
+    status: ConstantsCourse.Game.STATUS_ENUM;
+    score?: number;
+    categoryScores?: ICategoryScore[];
+    consentStatus?: ConsentStatus;
+    consentGrantedAt?: string;
+    consentWithdrawnAt?: string;
+    consentMethod?: ConsentMethod;
+    consentLanguage?: string;
+    paperDocumentReference?: string;
+    withdrawalChannel?: ConsentSummaryItem['withdrawalChannel'];
+}
+
+export interface UserDataExport {
+    exportedAt: string;
+    account: SecuredAccount;
+    assessments: UserDataExportAssessment[];
+}
+
 export const accountValidators = {
     cookiesAgreement: Joi.boolean().default(false).optional(),
     confirmed: Joi.boolean(),
@@ -134,6 +165,9 @@ const AccountSchema = new Schema<IDBAccount>(
         firstName: {
             type: String,
             validate: (val) => SchemasGlobal.Validators.schemaValidator(accountValidators.firstName, val),
+        },
+        inactivityNotifiedAt: {
+            type: String,
         },
         isEnabled: {
             type: Boolean,

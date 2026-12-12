@@ -47,4 +47,16 @@ export class Email {
         const [template, text, subject] = register ? await templateService.Register.renderRegister(locale, verificationCode) : await templateService.Login.renderLogin(locale, verificationCode);
         await this.send(template, subject, text);
     }
+
+    /**
+     * Sends a 30-day advance inactivity notice before automatic account erasure.
+     */
+    async sendInactivityWarning(graceDays: number = 30) {
+        const safeFirstName = this.firstName?.replace(/[&<>"']/g, '') ?? '';
+        const greeting = safeFirstName ? `Hello ${safeFirstName},` : 'Hello,';
+        const subject = 'Senior Vigour - Account Inactivity Notice';
+        const text = `${greeting} Your Senior Vigour account has been inactive and is scheduled for automatic closure and data erasure in ${graceDays} days unless you sign in.`;
+        const html = `<p>${greeting}</p><p>Your Senior Vigour account has been inactive and is scheduled for automatic closure and data erasure in <strong>${graceDays}</strong> days unless you sign in.</p>`;
+        await this.send(html, subject, text);
+    }
 }

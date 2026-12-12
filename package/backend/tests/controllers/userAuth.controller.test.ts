@@ -1,6 +1,15 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { Request, Response } from 'express';
-import { register, login, confirm, refreshToken, getCurrentUser, updateAccount } from '../../src/controllers/userAuth.controller';
+import { Request, Response, Router } from 'express';
+import {
+    register,
+    login,
+    confirm,
+    refreshToken,
+    getCurrentUser,
+    updateAccount,
+    exportUserData,
+    default as setupUserAuth,
+} from '../../src/controllers/userAuth.controller';
 import {
     validateLogin as validateLoginMiddleware,
     validateRegister as validateRegisterMiddleware,
@@ -10,6 +19,8 @@ import { accountService, mailService } from '../../src/services';
 import { ConstantsGlobal } from '../../src/core/constants';
 import { ApiError } from '../../src/core/errorAdapter';
 import { RegisterLegalAcceptancePayload } from '../../src/shared/rodo.contract';
+import { appRoute } from '../../src/shared/route';
+import { security } from '../../src/shared/security';
 
 function createValidLegalAcceptance(
     overrides: Partial<RegisterLegalAcceptancePayload> = {}
@@ -834,6 +845,72 @@ describe('userAuth.controller', () => {
                 expect(() => editAccountMiddleware(req, res, next)).toThrowError(ApiError);
             }
             expect(next).not.toHaveBeenCalled();
+        });
+    });
+
+    describe('exportUserData', () => {
+        it('should throw INCORRECT_TOKEN_PAYLOAD when req.params.userId is missing', async () => {
+            const { req, res } = createMockReqRes({ params: {} });
+
+            await expect(exportUserData(req, res)).rejects.toMatchObject({
+                name: 'INCORRECT_TOKEN_PAYLOAD',
+                httpCode: 400,
+            });
+        });
+
+        it('should export data strictly for authenticated req.params.userId and return 200', async () => {
+            const { req, res } = createMockReqRes({
+                params: { userId: 'user123' } as unknown as Record<string, string>,
+                query: { userId: 'other-user-999' } as unknown as Record<string, string>,
+                body: { userId: 'other-user-999' },
+            });
+
+            const mockExport: accountService.Model.UserDataExport = {
+                exportedAt: '2026-12-11T22:00:00.000Z',
+                account: {
+                    _id: 'user123',
+                    cookiesAgreement: true,
+                    countryCode: 'PL',
+                    email: 'user@example.com',
+                    firstName: 'Jan',
+                    lastName: 'Kowalski',
+                    role: ConstantsGlobal.Account.ROLES_ENUM.SENIOR,
+                    rodoAgreement: true,
+                    userInterfaceLanguage: ConstantsGlobal.App.USER_INTERFACE_LANGUAGES.pl,
+                },
+                assessments: [],
+            };
+
+            const exportSpy = vi
+                .spyOn(accountService.helpers, 'exportUserData')
+                .mockResolvedValue(mockExport);
+
+            await exportUserData(req, res);
+
+            expect(exportSpy).toHaveBeenCalledWith('user123');
+            expect(res.status).toHaveBeenCalledWith(200);
+            expect(res.json).toHaveBeenCalledWith(mockExport);
+        });
+    });
+
+    describe('setupUserAuth router', () => {
+        it('should register auth and privacy export routes on router', () => {
+            const router = {
+                get: vi.fn(),
+                post: vi.fn(),
+                patch: vi.fn(),
+            } as unknown as Router;
+
+            setupUserAuth(router);
+
+            expect(router.post).toHaveBeenCalledTimes(4);
+            expect(router.patch).toHaveBeenCalledTimes(1);
+            expect(router.get).toHaveBeenCalledTimes(2);
+            expect(router.get).toHaveBeenCalledWith(
+                appRoute.getMap().user.auth.privacyExport,
+                security.validateAuthenticatedRequest,
+                exportUserData
+            );
         });
     });
 });

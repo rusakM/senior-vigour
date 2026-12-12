@@ -296,6 +296,42 @@
     }
 }
 
+.exportDataRow {
+    margin-top: 8px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+}
+
+.exportDataButton {
+    min-height: 44px;
+    padding: 8px 18px;
+    font-size: mixins.fs(15px);
+    width: 100%;
+
+    @media (min-width: breakpoints.$desktop) {
+        width: auto;
+        font-size: mixins.fs(16px);
+    }
+}
+
+.exportError {
+    margin: 0;
+    padding: 10px 14px;
+    border-radius: 8px;
+    background-color: colors.$white;
+    border: 1.5px solid colors.$red;
+    border-left-width: 4px;
+    color: colors.$almost-black;
+    font-family: fonts.$source-sans-3, sans-serif;
+    font-size: mixins.fs(14px);
+    line-height: mixins.fs(20px);
+    font-weight: 600;
+    width: 100%;
+    box-sizing: border-box;
+}
+
 .legalDocumentsBlock {
     padding-top: 4px;
 }
