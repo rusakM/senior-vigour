@@ -4,7 +4,6 @@ import { useTranslate } from '@tolgee/react';
 
 import BackgroundShapes from '../../components/background-shapes/background-shapes';
 import Footer from '../../components/footer/footer';
-import { AccessibilityTrigger } from '../../components/accessibility-widget/accessibility-widget';
 import DiagnosticBanner from './components/diagnostic-banner/diagnostic-banner';
 import CategoryAccordion from './components/category-accordion/category-accordion';
 import NotFound from '../not-found/not-found';
@@ -162,7 +161,6 @@ const DiagnosticResults: FC = () => {
     return (
         <div className={styles.pageWrapper} data-testid="diagnostic-results-page">
             <BackgroundShapes />
-            <AccessibilityTrigger variant="floating" />
 
             <main className={styles.contentContainer}>
                 <DiagnosticBanner />

@@ -4,27 +4,19 @@
 @use '../../styles/mixins.scss';
 
 // ------------------------------------------------------------------
-// Accessibility Trigger Button (Header, Questionnaire, Flipbook, Pages)
+// Global Floating Bottom-Right Accessibility Trigger Button
 // ------------------------------------------------------------------
 .triggerBtn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 8px;
-    border: 1.5px solid colors.$grey2;
+    border: 2px solid colors.$violet;
     background-color: colors.$white;
     color: colors.$violet;
-    border-radius: 999px;
+    border-radius: 50%;
     cursor: pointer;
-    padding: 6px;
-    min-width: 36px;
-    min-height: 36px;
     box-sizing: border-box;
     transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
-    font-family: fonts.$source-sans-3, sans-serif;
-    font-weight: 600;
-    font-size: mixins.fs(14px);
-    line-height: 1.2;
 
     &:hover {
         background-color: colors.$grey4;
@@ -48,78 +40,34 @@
 }
 
 .triggerIcon {
-    width: 20px;
-    height: 20px;
+    width: 24px;
+    height: 24px;
     flex-shrink: 0;
     display: block;
     color: currentColor;
-}
-
-.triggerHeader {
-    min-width: 36px;
-    min-height: 36px;
 
     @media (min-width: breakpoints.$desktop) {
-        min-width: 44px;
-        min-height: 44px;
-        padding: 8px 10px;
-    }
-}
-
-.triggerQuestionnaire {
-    flex-shrink: 0;
-    min-width: 38px;
-    min-height: 38px;
-    border-color: colors.$white;
-
-    @media (min-width: breakpoints.$desktop) {
-        min-width: 42px;
-        min-height: 42px;
-        padding: 8px 12px;
-    }
-}
-
-.triggerToolbar {
-    border-color: transparent;
-    background: transparent;
-    color: colors.$almost-black;
-    min-width: 36px;
-    min-height: 36px;
-    padding: 6px;
-
-    @media (min-width: breakpoints.$desktop) {
-        min-width: 40px;
-        min-height: 40px;
-        padding: 8px;
-    }
-
-    .triggerIcon {
-        width: 20px;
-        height: 20px;
-
-        @media (min-width: breakpoints.$desktop) {
-            width: 22px;
-            height: 22px;
-        }
+        width: 26px;
+        height: 26px;
     }
 }
 
 .triggerFloating {
     position: fixed;
-    top: 14px;
-    right: 14px;
-    z-index: 900;
-    padding: 8px 14px;
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.14);
+    right: 16px;
+    bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+    z-index: 1100;
+    width: 48px;
+    height: 48px;
+    padding: 0;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.22);
 
     @media (min-width: breakpoints.$desktop) {
-        top: 20px;
         right: 24px;
+        bottom: 24px;
+        width: 54px;
+        height: 54px;
     }
-}
-
-.triggerLabel {
-    white-space: nowrap;
 }
 
 // ------------------------------------------------------------------
@@ -132,18 +80,18 @@
     background: rgba(20, 20, 20, 0.35);
     display: flex;
     justify-content: flex-end;
-    align-items: flex-start;
-    padding: 12px;
+    align-items: flex-end;
+    padding: 12px 12px calc(74px + env(safe-area-inset-bottom, 0px));
     box-sizing: border-box;
 
     @media (min-width: breakpoints.$desktop) {
-        padding: 20px 24px;
+        padding: 20px 24px 90px;
     }
 }
 
 .panel {
     width: min(420px, calc(100vw - 24px));
-    max-height: calc(100dvh - 24px);
+    max-height: calc(100dvh - 90px);
     overflow-y: auto;
     overscroll-behavior: contain;
     background-color: colors.$white;
@@ -163,8 +111,7 @@
     }
 
     @media (min-width: breakpoints.$desktop) {
-        margin-top: 54px;
-        max-height: calc(100dvh - 96px);
+        max-height: calc(100dvh - 116px);
         padding: 22px;
         gap: 16px;
     }
@@ -177,6 +124,12 @@
     gap: 12px;
     padding-bottom: 10px;
     border-bottom: 1.5px solid colors.$grey3;
+}
+
+.panelActionsBar {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
 }
 
 .panelTitleGroup {
@@ -422,6 +375,30 @@
 }
 
 .resetBtn {
+    min-height: 34px;
+    padding: 6px 12px;
+    border-radius: 999px;
+    border: 1.5px solid colors.$grey2;
+    background: colors.$almost-white;
+    color: colors.$almost-black;
+    font-family: fonts.$source-sans-3, sans-serif;
+    font-size: calc(13px * min(var(--sv-font-scale, 1), 1.25));
+    font-weight: 600;
+    cursor: pointer;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+
+    &:hover {
+        background: colors.$grey4;
+        border-color: colors.$violet;
+    }
+
+    &:focus-visible {
+        outline: 2px solid colors.$violet;
+        outline-offset: 2px;
+    }
+}
+
+.closeWindowBtn {
     width: 100%;
     min-height: 46px;
     padding: 10px 16px;
@@ -437,5 +414,10 @@
 
     &:hover {
         background: colors.$violet-light;
+    }
+
+    &:focus-visible {
+        outline: 2px solid colors.$violet;
+        outline-offset: 2px;
     }
 }

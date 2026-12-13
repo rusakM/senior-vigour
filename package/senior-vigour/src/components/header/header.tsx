@@ -6,7 +6,6 @@ import { useTranslate } from '@tolgee/react';
 
 import PrimaryButton from '../primary-button/primary-button';
 import DropdownMenu, { type DropdownMenuItem } from '../dropdown-menu/dropdown-menu';
-import { AccessibilityTrigger } from '../accessibility-widget/accessibility-widget';
 import { useMobile } from '../../helpers/responsiveContainers';
 import { constantsUrls, type TLocale } from '../../helpers/constants';
 import { selectCurrentUser } from '../../redux/user/user.selectors';
@@ -195,8 +194,6 @@ const Header: FC = () => {
                     <div className={styles.controls}>
                         {isMobile ? (
                             <>
-                                <AccessibilityTrigger variant="header" />
-
                                 <div
                                     ref={languagesButtonRef}
                                     className={`${styles.control} ${isLanguagesOpen ? styles.controlActive : ''}`}
@@ -272,8 +269,6 @@ const Header: FC = () => {
                                             {t('header.menu.diagnostic', 'Assessment results')}
                                         </button>
 
-                                        <AccessibilityTrigger variant="header" />
-
                                         <div
                                             ref={languagesButtonRef}
                                             className={`${styles.control} ${isLanguagesOpen ? styles.controlActive : ''}`}
@@ -311,8 +306,6 @@ const Header: FC = () => {
                                         >
                                             {t('header.menu.materials', 'Materials')}
                                         </button>
-
-                                        <AccessibilityTrigger variant="header" />
 
                                         <div
                                             ref={languagesButtonRef}

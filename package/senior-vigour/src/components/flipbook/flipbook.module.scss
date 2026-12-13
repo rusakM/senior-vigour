@@ -42,7 +42,7 @@
     display: flex;
     justify-content: center;
     align-items: center;
-    padding: 4px 8px calc(10px + env(safe-area-inset-bottom, 0px));
+    padding: 4px 72px calc(10px + env(safe-area-inset-bottom, 0px)) 8px;
     flex-shrink: 0;
     background: transparent;
     z-index: 40;

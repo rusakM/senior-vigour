@@ -26,43 +26,22 @@ const AccessibilityIconSvg: FC<{ className?: string }> = ({ className }) => (
     </svg>
 );
 
-export type AccessibilityTriggerVariant =
-    | 'header'
-    | 'questionnaire'
-    | 'toolbar'
-    | 'floating';
-
 export interface AccessibilityTriggerProps {
-    variant?: AccessibilityTriggerVariant;
-    showLabel?: boolean;
     className?: string;
 }
 
 export const AccessibilityTrigger: FC<AccessibilityTriggerProps> = ({
-    variant = 'header',
-    showLabel = false,
     className,
 }) => {
     const { t } = useTranslate();
     const { isPanelOpen, togglePanel } = useAccessibility();
-
-    const variantClassMap: Record<AccessibilityTriggerVariant, string> = {
-        header: styles.triggerHeader,
-        questionnaire: styles.triggerQuestionnaire,
-        toolbar: styles.triggerToolbar,
-        floating: styles.triggerFloating,
-    };
 
     const label = t('accessibility.triggerLabel', 'Accessibility settings');
 
     return (
         <button
             type="button"
-            className={[
-                styles.triggerBtn,
-                variantClassMap[variant],
-                className || '',
-            ]
+            className={[styles.triggerBtn, styles.triggerFloating, className || '']
                 .filter(Boolean)
                 .join(' ')}
             onClick={(e) => togglePanel(e.currentTarget)}
@@ -74,11 +53,6 @@ export const AccessibilityTrigger: FC<AccessibilityTriggerProps> = ({
             data-testid="a11y-trigger"
         >
             <AccessibilityIconSvg className={styles.triggerIcon} />
-            {showLabel && (
-                <span className={styles.triggerLabel}>
-                    {t('accessibility.shortLabel', 'Accessibility')}
-                </span>
-            )}
         </button>
     );
 };
@@ -173,10 +147,6 @@ const AccessibilityWidget: FC = () => {
         };
     }, [isPanelOpen, closePanel]);
 
-    if (!isPanelOpen) {
-        return null;
-    }
-
     const scalePercent = `${Math.round(preferences.fontScale * 100)}%`;
 
     const switches: SwitchItem[] = [
@@ -238,52 +208,66 @@ const AccessibilityWidget: FC = () => {
     ];
 
     return (
-        <div
-            className={styles.panelBackdrop}
-            data-testid="a11y-backdrop"
-            onClick={(e) => {
-                if (e.target === e.currentTarget) {
-                    closePanel();
-                }
-            }}
-        >
-            <div
-                ref={panelRef}
-                id="sv-accessibility-panel"
-                className={styles.panel}
-                role="dialog"
-                aria-modal="true"
-                aria-labelledby="sv-a11y-panel-title"
-                tabIndex={-1}
-                data-testid="a11y-panel"
-            >
-                <div className={styles.panelHeader}>
-                    <div className={styles.panelTitleGroup}>
-                        <AccessibilityIconSvg
-                            className={styles.panelTitleIcon}
-                        />
-                        <h2
-                            id="sv-a11y-panel-title"
-                            className={styles.panelTitle}
-                        >
-                            {t('accessibility.panelTitle', 'Accessibility')}
-                        </h2>
-                    </div>
-
-                    <button
-                        ref={closeButtonRef}
-                        type="button"
-                        className={styles.closeBtn}
-                        onClick={closePanel}
-                        aria-label={t(
-                            'accessibility.close',
-                            'Close accessibility settings',
-                        )}
-                        data-testid="a11y-panel-close"
+        <>
+            <AccessibilityTrigger />
+            {isPanelOpen && (
+                <div
+                    className={styles.panelBackdrop}
+                    data-testid="a11y-backdrop"
+                    onClick={(e) => {
+                        if (e.target === e.currentTarget) {
+                            closePanel();
+                        }
+                    }}
+                >
+                    <div
+                        ref={panelRef}
+                        id="sv-accessibility-panel"
+                        className={styles.panel}
+                        role="dialog"
+                        aria-modal="true"
+                        aria-labelledby="sv-a11y-panel-title"
+                        tabIndex={-1}
+                        data-testid="a11y-panel"
                     >
-                        <span aria-hidden="true">✕</span>
-                    </button>
-                </div>
+                        <div className={styles.panelHeader}>
+                            <div className={styles.panelTitleGroup}>
+                                <AccessibilityIconSvg
+                                    className={styles.panelTitleIcon}
+                                />
+                                <h2
+                                    id="sv-a11y-panel-title"
+                                    className={styles.panelTitle}
+                                >
+                                    {t('accessibility.panelTitle', 'Accessibility')}
+                                </h2>
+                            </div>
+
+                            <button
+                                ref={closeButtonRef}
+                                type="button"
+                                className={styles.closeBtn}
+                                onClick={closePanel}
+                                aria-label={t(
+                                    'accessibility.close',
+                                    'Close accessibility settings',
+                                )}
+                                data-testid="a11y-panel-close"
+                            >
+                                <span aria-hidden="true">✕</span>
+                            </button>
+                        </div>
+
+                        <div className={styles.panelActionsBar}>
+                            <button
+                                type="button"
+                                className={styles.resetBtn}
+                                onClick={resetPreferences}
+                                data-testid="a11y-reset-button"
+                            >
+                                {t('accessibility.reset', 'Reset all settings')}
+                            </button>
+                        </div>
 
                 {/* A — Font Size */}
                 <div className={styles.section}>
@@ -406,14 +390,16 @@ const AccessibilityWidget: FC = () => {
 
                 <button
                     type="button"
-                    className={styles.resetBtn}
-                    onClick={resetPreferences}
-                    data-testid="a11y-reset-button"
+                    className={styles.closeWindowBtn}
+                    onClick={closePanel}
+                    data-testid="a11y-close-window-button"
                 >
-                    {t('accessibility.reset', 'Reset all settings')}
+                    {t('accessibility.closeWindow', 'Close window')}
                 </button>
             </div>
         </div>
+            )}
+        </>
     );
 };
 

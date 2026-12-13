@@ -5,7 +5,6 @@ import { useMobile } from '../../helpers/responsiveContainers';
 import { constantsUrls } from '../../helpers/constants';
 import BackgroundShapes from '../../components/background-shapes/background-shapes';
 import Footer from '../../components/footer/footer';
-import { AccessibilityTrigger } from '../../components/accessibility-widget/accessibility-widget';
 import desktopIllustration from '../../assets/404/404_desktop.svg';
 import mobileIllustration from '../../assets/404/404_mobile.svg';
 import styles from './not-found.module.scss';
@@ -22,7 +21,6 @@ const NotFound: FC = () => {
     return (
         <div className={styles.notFoundContainer} data-testid="not-found-page">
             <BackgroundShapes count={1} />
-            <AccessibilityTrigger variant="floating" />
             <main className={styles.heroSection}>
                 <div className={styles.illustrationWrapper} aria-hidden="true">
                     <img

@@ -2,7 +2,6 @@ import type { FC } from 'react';
 import { useTranslate } from '@tolgee/react';
 
 import LeftArrowIcon from '../../assets/icons/left.svg';
-import { AccessibilityTrigger } from '../accessibility-widget/accessibility-widget';
 import styles from './questionnaire-header.module.scss';
 
 export interface QuestionnaireHeaderProps {
@@ -68,7 +67,6 @@ const QuestionnaireHeader: FC<QuestionnaireHeaderProps> = ({
                                 )}
                             </span>
                         )}
-                        <AccessibilityTrigger variant="questionnaire" />
                     </div>
                 </div>
 

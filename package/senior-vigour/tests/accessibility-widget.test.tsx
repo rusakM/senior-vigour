@@ -5,9 +5,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { configureStore } from '@reduxjs/toolkit';
 import rootReducer from '../src/redux/root-reducer';
 import { AccessibilityProvider } from '../src/context/accessibility-context';
-import AccessibilityWidget, {
-    AccessibilityTrigger,
-} from '../src/components/accessibility-widget/accessibility-widget';
+import AccessibilityWidget from '../src/components/accessibility-widget/accessibility-widget';
 import Header from '../src/components/header/header';
 import QuestionnaireHeader from '../src/components/questionnaire-header/questionnaire-header';
 import NotFound from '../src/pages/not-found/not-found';
@@ -112,7 +110,6 @@ describe('AccessibilityWidget & AccessibilityProvider', () => {
 
         render(
             <AccessibilityProvider>
-                <AccessibilityTrigger />
                 <AccessibilityWidget />
             </AccessibilityProvider>,
         );
@@ -125,10 +122,9 @@ describe('AccessibilityWidget & AccessibilityProvider', () => {
         expect(screen.getByTestId('a11y-font-scale-value')).toHaveTextContent('100%');
     });
 
-    it('opens panel with semantic dialog attributes, traps focus, closes on Escape and restores focus to trigger', async () => {
+    it('opens panel with semantic dialog attributes, traps focus between close header button and bottom Close window button, closes on Escape and restores focus to trigger', async () => {
         render(
             <AccessibilityProvider>
-                <AccessibilityTrigger />
                 <AccessibilityWidget />
             </AccessibilityProvider>,
         );
@@ -151,11 +147,18 @@ describe('AccessibilityWidget & AccessibilityProvider', () => {
         });
 
         const closeBtn = screen.getByTestId('a11y-panel-close');
+        const closeWindowBtn = screen.getByTestId('a11y-close-window-button');
         const resetBtn = screen.getByTestId('a11y-reset-button');
+
+        expect(closeWindowBtn).toHaveTextContent('Close window');
+        // Verify Reset all settings is placed above the bottom Close window button (not in the primary footer CTA slot)
+        expect(
+            Boolean(resetBtn.compareDocumentPosition(closeWindowBtn) & Node.DOCUMENT_POSITION_FOLLOWING),
+        ).toBe(true);
 
         closeBtn.focus();
         fireEvent.keyDown(window, { key: 'Tab', shiftKey: true });
-        expect(resetBtn).toHaveFocus();
+        expect(closeWindowBtn).toHaveFocus();
 
         fireEvent.keyDown(window, { key: 'Tab' });
         expect(closeBtn).toHaveFocus();
@@ -174,7 +177,6 @@ describe('AccessibilityWidget & AccessibilityProvider', () => {
 
         render(
             <AccessibilityProvider>
-                <AccessibilityTrigger />
                 <AccessibilityWidget />
             </AccessibilityProvider>,
         );
@@ -206,10 +208,9 @@ describe('AccessibilityWidget & AccessibilityProvider', () => {
         expect(fetchSpy).not.toHaveBeenCalled();
     });
 
-    it('toggles all 7 features (A-G), persists them in localStorage, and clears everything on reset', () => {
+    it('toggles all 7 features (A-G), preserves settings when clicking bottom Close window button, and clears everything on Reset', () => {
         render(
             <AccessibilityProvider>
-                <AccessibilityTrigger />
                 <AccessibilityWidget />
             </AccessibilityProvider>,
         );
@@ -256,6 +257,10 @@ describe('AccessibilityWidget & AccessibilityProvider', () => {
         expect(motionSwitch).toHaveAttribute('aria-checked', 'true');
         expect(document.documentElement).toHaveAttribute('data-a11y-motion', 'reduce');
 
+        // Clicking bottom Close window closes the panel and preserves preferences
+        fireEvent.click(screen.getByTestId('a11y-close-window-button'));
+        expect(screen.queryByTestId('a11y-panel')).not.toBeInTheDocument();
+
         const rawSaved = window.localStorage.getItem(A11Y_STORAGE_KEY);
         expect(rawSaved).not.toBeNull();
         const saved = JSON.parse(rawSaved!);
@@ -269,7 +274,8 @@ describe('AccessibilityWidget & AccessibilityProvider', () => {
             reducedMotion: true,
         });
 
-        // Reset restores defaults and deletes localStorage key
+        // Reopen and use Reset all settings -> restores defaults and clears localStorage
+        fireEvent.click(screen.getByTestId('a11y-trigger'));
         fireEvent.click(screen.getByTestId('a11y-reset-button'));
         expect(window.localStorage.getItem(A11Y_STORAGE_KEY)).toBeNull();
         expect(document.documentElement.style.getPropertyValue('--sv-font-scale')).toBe('1');
@@ -281,7 +287,7 @@ describe('AccessibilityWidget & AccessibilityProvider', () => {
         expect(document.documentElement).not.toHaveAttribute('data-a11y-motion');
     });
 
-    it('exposes accessibility trigger for anonymous and logged-in Header, QuestionnaireHeader, and NotFound sharing one global panel', () => {
+    it('renders exactly one global floating trigger across Header, QuestionnaireHeader, and NotFound', () => {
         const store = createStore(false);
         render(
             <Provider store={store}>
@@ -297,10 +303,9 @@ describe('AccessibilityWidget & AccessibilityProvider', () => {
         );
 
         const triggers = screen.getAllByTestId('a11y-trigger');
-        expect(triggers.length).toBe(3);
+        expect(triggers).toHaveLength(1);
 
-        // Opening via QuestionnaireHeader trigger opens exactly one dialog
-        fireEvent.click(triggers[1]);
+        fireEvent.click(triggers[0]);
         expect(screen.getAllByTestId('a11y-panel')).toHaveLength(1);
     });
 
@@ -316,11 +321,10 @@ describe('AccessibilityWidget & AccessibilityProvider', () => {
             expect(screen.getByTestId('mock-document')).toBeInTheDocument();
         });
 
-        const triggers = screen.getAllByTestId('a11y-trigger');
-        fireEvent.click(triggers[0]);
+        fireEvent.click(screen.getByTestId('a11y-trigger'));
 
         fireEvent.click(screen.getByTestId('a11y-toggle-motion'));
-        fireEvent.keyDown(window, { key: 'Escape' });
+        fireEvent.click(screen.getByTestId('a11y-close-window-button'));
 
         const book = screen.getByTestId('flipbook-book');
         expect(book).toHaveAttribute('data-reduced-motion', 'true');

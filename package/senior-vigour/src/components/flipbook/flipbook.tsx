@@ -16,7 +16,6 @@ import 'react-pdf/dist/Page/TextLayer.css';
 import type { IMaterial } from '../../types/material';
 import { getCurrentLocale } from '../../translations/utils';
 import { useAccessibility } from '../../context/accessibility-context';
-import { AccessibilityTrigger } from '../accessibility-widget/accessibility-widget';
 import { getMaterialPageUrl, getMaterialUrl, downloadFile } from '../../helpers/materials.functions';
 import {
     FLIP_DURATION_MS,
@@ -1459,7 +1458,6 @@ export const Flipbook: FC<FlipbookProps> = ({ material, onClose }) => {
                         <div className={styles.toolbarDivider} aria-hidden="true" />
 
                         <div className={styles.toolbarGroup}>
-                            <AccessibilityTrigger variant="toolbar" />
                             <button
                                 type="button"
                                 className={styles.iconBtn}
