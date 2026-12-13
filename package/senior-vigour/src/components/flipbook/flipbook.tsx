@@ -1173,104 +1173,16 @@ export const Flipbook: FC<FlipbookProps> = ({ material, onClose }) => {
                 aria-label={t('flipbook.dialogLabel', 'Document preview')}
                 tabIndex={-1}
             >
-                <div className={styles.toolbarWrapper}>
-                    <div className={styles.toolbar} role="toolbar" aria-label={t('flipbook.toolbarLabel', 'Document controls')}>
-                        <div className={styles.toolbarGroup}>
-                            <button
-                                type="button"
-                                className={styles.iconBtn}
-                                onClick={zoomOut}
-                                disabled={zoom <= ZOOM_MIN}
-                                aria-label={t('flipbook.zoomOut', 'Zoom out')}
-                                data-testid="flipbook-zoom-out"
-                            >
-                                <img src={BtnZoomOut} alt="" aria-hidden="true" />
-                            </button>
-                            <button
-                                type="button"
-                                className={styles.zoomResetBtn}
-                                onClick={resetZoom}
-                                disabled={zoom === DEFAULT_ZOOM}
-                                aria-label={t('flipbook.zoomReset', 'Reset zoom to 100%')}
-                                data-testid="flipbook-zoom-reset"
-                            >
-                                {zoomPercent}
-                            </button>
-                            <button
-                                type="button"
-                                className={styles.iconBtn}
-                                onClick={zoomIn}
-                                disabled={zoom >= ZOOM_MAX}
-                                aria-label={t('flipbook.zoomIn', 'Zoom in')}
-                                data-testid="flipbook-zoom-in"
-                            >
-                                <img src={BtnZoomIn} alt="" aria-hidden="true" />
-                            </button>
-                        </div>
-
-                        <div className={styles.toolbarDivider} aria-hidden="true" />
-
-                        <div className={styles.toolbarGroup}>
-                            <button
-                                type="button"
-                                className={styles.iconBtn}
-                                onClick={goToPrev}
-                                disabled={isPrevDisabled(currentPage)}
-                                aria-label={t('flipbook.prevPage', 'Previous page')}
-                                data-testid="flipbook-prev-page"
-                            >
-                                <img src={BtnPrev} alt="" aria-hidden="true" />
-                            </button>
-                            <span
-                                className={styles.pageIndicator}
-                                data-testid="flipbook-page-indicator"
-                                aria-live="polite"
-                            >
-                                {formatPageIndicator(currentPage, totalPages, isSpread)}
-                            </span>
-                            <button
-                                type="button"
-                                className={styles.iconBtn}
-                                onClick={goToNext}
-                                disabled={isNextDisabled(currentPage, totalPages, isSpread)}
-                                aria-label={t('flipbook.nextPage', 'Next page')}
-                                data-testid="flipbook-next-page"
-                            >
-                                <img src={BtnNext} alt="" aria-hidden="true" />
-                            </button>
-                        </div>
-
-                        <div className={styles.toolbarDivider} aria-hidden="true" />
-
-                        <div className={styles.toolbarGroup}>
-                            <AccessibilityTrigger variant="toolbar" />
-                            <button
-                                type="button"
-                                className={styles.iconBtn}
-                                onClick={handleDownload}
-                                aria-label={t('flipbook.download', 'Download PDF')}
-                                data-testid="flipbook-download"
-                            >
-                                <img src={BtnDownload} alt="" aria-hidden="true" />
-                            </button>
-                            <button
-                                type="button"
-                                className={styles.iconBtn}
-                                onClick={onClose}
-                                aria-label={t('flipbook.close', 'Close')}
-                                data-testid="flipbook-close"
-                            >
-                                <img src={BtnClose} alt="" aria-hidden="true" />
-                            </button>
-                        </div>
-                    </div>
-                </div>
-
                 <div
                     className={`${styles.viewer} ${isZoomed ? styles.viewerZoomed : ''}`}
                     data-testid="flipbook-viewer"
                     ref={viewerRef}
                     onWheel={handleWheel}
+                    onClick={(e) => {
+                        if (!isZoomed && e.target === e.currentTarget) {
+                            onClose?.();
+                        }
+                    }}
                 >
                     {error ? (
                         <div className={styles.status} data-testid="flipbook-error">
@@ -1468,6 +1380,106 @@ export const Flipbook: FC<FlipbookProps> = ({ material, onClose }) => {
                             )}
                         </div>
                     )}
+                </div>
+
+                <div
+                    className={styles.toolbarWrapper}
+                    onClick={(e) => {
+                        if (!isZoomed && e.target === e.currentTarget) {
+                            onClose?.();
+                        }
+                    }}
+                >
+                    <div className={styles.toolbar} role="toolbar" aria-label={t('flipbook.toolbarLabel', 'Document controls')}>
+                        <div className={styles.toolbarGroup}>
+                            <button
+                                type="button"
+                                className={styles.iconBtn}
+                                onClick={zoomOut}
+                                disabled={zoom <= ZOOM_MIN}
+                                aria-label={t('flipbook.zoomOut', 'Zoom out')}
+                                data-testid="flipbook-zoom-out"
+                            >
+                                <img src={BtnZoomOut} alt="" aria-hidden="true" />
+                            </button>
+                            <button
+                                type="button"
+                                className={styles.zoomResetBtn}
+                                onClick={resetZoom}
+                                disabled={zoom === DEFAULT_ZOOM}
+                                aria-label={t('flipbook.zoomReset', 'Reset zoom to 100%')}
+                                data-testid="flipbook-zoom-reset"
+                            >
+                                {zoomPercent}
+                            </button>
+                            <button
+                                type="button"
+                                className={styles.iconBtn}
+                                onClick={zoomIn}
+                                disabled={zoom >= ZOOM_MAX}
+                                aria-label={t('flipbook.zoomIn', 'Zoom in')}
+                                data-testid="flipbook-zoom-in"
+                            >
+                                <img src={BtnZoomIn} alt="" aria-hidden="true" />
+                            </button>
+                        </div>
+
+                        <div className={styles.toolbarDivider} aria-hidden="true" />
+
+                        <div className={styles.toolbarGroup}>
+                            <button
+                                type="button"
+                                className={styles.iconBtn}
+                                onClick={goToPrev}
+                                disabled={isPrevDisabled(currentPage)}
+                                aria-label={t('flipbook.prevPage', 'Previous page')}
+                                data-testid="flipbook-prev-page"
+                            >
+                                <img src={BtnPrev} alt="" aria-hidden="true" />
+                            </button>
+                            <span
+                                className={styles.pageIndicator}
+                                data-testid="flipbook-page-indicator"
+                                aria-live="polite"
+                            >
+                                {formatPageIndicator(currentPage, totalPages, isSpread)}
+                            </span>
+                            <button
+                                type="button"
+                                className={styles.iconBtn}
+                                onClick={goToNext}
+                                disabled={isNextDisabled(currentPage, totalPages, isSpread)}
+                                aria-label={t('flipbook.nextPage', 'Next page')}
+                                data-testid="flipbook-next-page"
+                            >
+                                <img src={BtnNext} alt="" aria-hidden="true" />
+                            </button>
+                        </div>
+
+                        <div className={styles.toolbarDivider} aria-hidden="true" />
+
+                        <div className={styles.toolbarGroup}>
+                            <AccessibilityTrigger variant="toolbar" />
+                            <button
+                                type="button"
+                                className={styles.iconBtn}
+                                onClick={handleDownload}
+                                aria-label={t('flipbook.download', 'Download PDF')}
+                                data-testid="flipbook-download"
+                            >
+                                <img src={BtnDownload} alt="" aria-hidden="true" />
+                            </button>
+                            <button
+                                type="button"
+                                className={styles.iconBtn}
+                                onClick={onClose}
+                                aria-label={t('flipbook.close', 'Close')}
+                                data-testid="flipbook-close"
+                            >
+                                <img src={BtnClose} alt="" aria-hidden="true" />
+                            </button>
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>

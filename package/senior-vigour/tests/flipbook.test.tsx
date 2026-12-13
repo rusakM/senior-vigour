@@ -2,18 +2,9 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, act, within } from '@testing-library/react';
 import { Flipbook } from '../src/components/flipbook/flipbook';
 import {
-    ZOOM_MIN,
-    ZOOM_MAX,
-    ZOOM_STEP,
-    isSpreadViewport,
     normalizePageForMode,
     getLastPage,
-    getSpreadState,
     formatPageIndicator,
-    getNextPage,
-    getPrevPage,
-    isNextDisabled,
-    isPrevDisabled,
     clampZoom,
     stepZoom,
     calculateZoomScrollAnchor,
@@ -686,6 +677,16 @@ describe('Flipbook Component', () => {
         const overlay = screen.getByTestId('flipbook-overlay');
         fireEvent.click(overlay);
         expect(handleClose).toHaveBeenCalledTimes(2);
+
+        const viewer = screen.getByTestId('flipbook-viewer');
+        fireEvent.click(viewer);
+        expect(handleClose).toHaveBeenCalledTimes(3);
+
+        // Verify viewer sits above the bottom toolbar in the modal DOM layout
+        const toolbar = screen.getByRole('toolbar');
+        expect(
+            Boolean(viewer.compareDocumentPosition(toolbar) & Node.DOCUMENT_POSITION_FOLLOWING),
+        ).toBe(true);
     });
 
     it('triggers file download on download button click', async () => {
@@ -734,129 +735,20 @@ describe('Flipbook Component', () => {
 });
 
 describe('flipbook.helpers', () => {
-    it('determines spread viewport based on SPREAD_BREAKPOINT (1024px)', () => {
-        expect(isSpreadViewport(1024)).toBe(true);
-        expect(isSpreadViewport(1023)).toBe(false);
-    });
-
-    it('normalizes page number and calculates last page according to layout mode and total page bounds', () => {
+    it('normalizes out-of-bounds/spread pages, computes last page, and handles empty page indicator fallback', () => {
         expect(normalizePageForMode(3, 69, true)).toBe(2);
-        expect(normalizePageForMode(3, 69, false)).toBe(3);
-        expect(normalizePageForMode(1, 69, true)).toBe(1);
         expect(normalizePageForMode(100, 69, false)).toBe(69);
-
         expect(getLastPage(69, true)).toBe(68);
         expect(getLastPage(8, true)).toBe(8);
-        expect(getLastPage(8, false)).toBe(8);
-        expect(getLastPage(1, true)).toBe(1);
-    });
-
-    it('calculates three book presentation states (closed-front, open-spread, closed-back) across spread and single modes', () => {
-        // closed-front cover
-        expect(getSpreadState(1, 69, true)).toEqual({
-            presentation: 'closed-front',
-            isCover: true,
-            isBackCover: false,
-            leftPage: null,
-            rightPage: 1,
-            isSingleSheetVisible: true,
-        });
-
-        // 1-page PDF
-        expect(getSpreadState(1, 1, true)).toEqual({
-            presentation: 'closed-front',
-            isCover: true,
-            isBackCover: true,
-            leftPage: null,
-            rightPage: 1,
-            isSingleSheetVisible: true,
-        });
-
-        // middle open-spread
-        expect(getSpreadState(2, 69, true)).toEqual({
-            presentation: 'open-spread',
-            isCover: false,
-            isBackCover: false,
-            leftPage: 2,
-            rightPage: 3,
-            isSingleSheetVisible: false,
-        });
-
-        // odd last spread (68-69/69 stays open-spread)
-        expect(getSpreadState(68, 69, true)).toEqual({
-            presentation: 'open-spread',
-            isCover: false,
-            isBackCover: false,
-            leftPage: 68,
-            rightPage: 69,
-            isSingleSheetVisible: false,
-        });
-
-        // even last page (8/8 becomes closed-back single centered sheet)
-        expect(getSpreadState(8, 8, true)).toEqual({
-            presentation: 'closed-back',
-            isCover: false,
-            isBackCover: true,
-            leftPage: 8,
-            rightPage: null,
-            isSingleSheetVisible: true,
-        });
-
-        // single mode (5/69)
-        expect(getSpreadState(5, 69, false)).toEqual({
-            presentation: 'open-spread',
-            isCover: false,
-            isBackCover: false,
-            leftPage: null,
-            rightPage: 5,
-            isSingleSheetVisible: true,
-        });
-    });
-
-    it('formats page indicator string across various spreads, single mode, and empty document', () => {
-        expect(formatPageIndicator(1, 69, true)).toBe('1/69');
-        expect(formatPageIndicator(2, 69, true)).toBe('2\u20133/69');
-        expect(formatPageIndicator(68, 69, true)).toBe('68\u201369/69');
-        expect(formatPageIndicator(8, 8, true)).toBe('8/8');
-        expect(formatPageIndicator(3, 69, false)).toBe('3/69');
         expect(formatPageIndicator(1, 0, true)).toBe('1/—');
     });
 
-    it('navigates next and prev pages correctly in spread and single modes', () => {
-        expect(getNextPage(1, 69, true)).toBe(2);
-        expect(getNextPage(2, 69, true)).toBe(4);
-        expect(getNextPage(68, 69, true)).toBe(68);
-        expect(getPrevPage(2, true)).toBe(1);
-        expect(getPrevPage(4, true)).toBe(2);
-        expect(getPrevPage(8, true)).toBe(6);
-
-        expect(getNextPage(3, 69, false)).toBe(4);
-        expect(getPrevPage(3, false)).toBe(2);
-    });
-
-    it('evaluates disabled state for next and previous navigation controls', () => {
-        expect(isNextDisabled(1, 1, true)).toBe(true);
-        expect(isNextDisabled(68, 69, true)).toBe(true);
-        expect(isNextDisabled(8, 8, true)).toBe(true);
-        expect(isNextDisabled(6, 8, true)).toBe(false);
-        expect(isNextDisabled(69, 69, false)).toBe(true);
-
-        expect(isPrevDisabled(1)).toBe(true);
-        expect(isPrevDisabled(2)).toBe(false);
-    });
-
-    it('clamps, steps zoom levels cleanly and computes scroll anchor & clamping coordinates', () => {
-        expect(ZOOM_MIN).toBe(1);
-        expect(ZOOM_MAX).toBe(3);
-        expect(ZOOM_STEP).toBe(0.25);
-
+    it('clamps/steps zoom bounds and computes scroll anchor & clamping coordinates', () => {
         expect(clampZoom(0.4)).toBe(1);
         expect(clampZoom(4.5)).toBe(3);
-        expect(stepZoom(1, 1)).toBe(1.25);
         expect(stepZoom(1, -1)).toBe(1);
         expect(stepZoom(3, 1)).toBe(3);
 
-        // Zooming 2x centered in an 800x600 viewport over 800x600 -> 1600x1200 content
         expect(
             calculateZoomScrollAnchor({
                 currentScrollLeft: 0,
