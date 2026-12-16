@@ -1058,10 +1058,47 @@ export const Flipbook: FC<FlipbookProps> = ({ material, onClose }) => {
         downloadFile(getMaterialUrl(material, lang));
     }, [material, lang]);
 
+    const keyActionsRef = useRef({
+        isA11yPanelOpen,
+        goToPrev,
+        goToNext,
+        goToFirst,
+        goToLast,
+        zoomIn,
+        zoomOut,
+        resetZoom,
+        onClose,
+    });
+
+    useLayoutEffect(() => {
+        keyActionsRef.current = {
+            isA11yPanelOpen,
+            goToPrev,
+            goToNext,
+            goToFirst,
+            goToLast,
+            zoomIn,
+            zoomOut,
+            resetZoom,
+            onClose,
+        };
+    }, [
+        isA11yPanelOpen,
+        goToPrev,
+        goToNext,
+        goToFirst,
+        goToLast,
+        zoomIn,
+        zoomOut,
+        resetZoom,
+        onClose,
+    ]);
+
     // Keyboard shortcuts + modal Tab focus trap
     useEffect(() => {
         const handleKeyDown = (e: KeyboardEvent) => {
-            if (isA11yPanelOpen) return;
+            const actions = keyActionsRef.current;
+            if (actions.isA11yPanelOpen) return;
             if (e.key === 'Tab') {
                 const modal = modalRef.current;
                 if (!modal) return;
@@ -1099,33 +1136,33 @@ export const Flipbook: FC<FlipbookProps> = ({ material, onClose }) => {
 
             if (e.key === 'ArrowLeft') {
                 e.preventDefault();
-                goToPrev();
+                actions.goToPrev();
             } else if (e.key === 'ArrowRight') {
                 e.preventDefault();
-                goToNext();
+                actions.goToNext();
             } else if (e.key === 'Home') {
                 e.preventDefault();
-                goToFirst();
+                actions.goToFirst();
             } else if (e.key === 'End') {
                 e.preventDefault();
-                goToLast();
+                actions.goToLast();
             } else if (e.key === '+' || e.key === '=') {
                 e.preventDefault();
-                zoomIn();
+                actions.zoomIn();
             } else if (e.key === '-') {
                 e.preventDefault();
-                zoomOut();
+                actions.zoomOut();
             } else if (e.key === '0') {
                 e.preventDefault();
-                resetZoom();
+                actions.resetZoom();
             } else if (e.key === 'Escape') {
                 e.preventDefault();
-                onClose?.();
+                actions.onClose?.();
             }
         };
         window.addEventListener('keydown', handleKeyDown);
         return () => window.removeEventListener('keydown', handleKeyDown);
-    }, [isA11yPanelOpen, goToPrev, goToNext, goToFirst, goToLast, zoomIn, zoomOut, resetZoom, onClose]);
+    }, []);
 
     // Load visible pages for current state
     useEffect(() => {
