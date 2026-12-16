@@ -1,13 +1,21 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { render, screen, fireEvent, act, waitFor } from '@testing-library/react';
 import { Provider } from 'react-redux';
 import { MemoryRouter } from 'react-router-dom';
 import { configureStore } from '@reduxjs/toolkit';
 
+import * as Api from '../src/api';
 import rootReducer from '../src/redux/root-reducer';
+import { INITIAL_STATE as POLL_INITIAL_STATE } from '../src/redux/poll/poll.reducer';
+import type { IPollState } from '../src/redux/poll/poll.types';
 import EditProfile from '../src/pages/edit-profile/edit-profile';
 import { UserRoleEnum, type IUser } from '../src/types/user';
 import { UserActionTypes } from '../src/redux/user/user.types';
+import {
+    ConsentMethodEnum,
+    ConsentStatusEnum,
+    type ConsentSummaryItem,
+} from '../src/types/rodo.contract';
 import { constantsUrls } from '../src/helpers/constants';
 
 vi.mock('../src/helpers/responsiveContainers', () => ({
@@ -44,7 +52,20 @@ const mockUser: IUser = {
     isEnabled: true,
 };
 
-const createTestStore = (currentUser: IUser | null = mockUser) => {
+const mockGrantedConsent: ConsentSummaryItem = {
+    id: 'consent-profile-1',
+    pollId: 'poll-profile-1',
+    surveyDate: '2026-12-01T10:15:00.000Z',
+    grantedAt: '2026-12-01T10:10:00.000Z',
+    status: ConsentStatusEnum.GRANTED,
+    method: ConsentMethodEnum.SENIOR_SELF_CHECKBOX,
+    language: 'en',
+};
+
+const createTestStore = (
+    currentUser: IUser | null = mockUser,
+    pollOverrides: Partial<IPollState> = {}
+) => {
     return configureStore({
         reducer: rootReducer,
         preloadedState: {
@@ -54,6 +75,10 @@ const createTestStore = (currentUser: IUser | null = mockUser) => {
                 signInEmail: '',
                 userError: '',
             },
+            poll: {
+                ...POLL_INITIAL_STATE,
+                ...pollOverrides,
+            },
         },
     });
 };
@@ -62,6 +87,10 @@ describe('EditProfile Page Component', () => {
     beforeEach(() => {
         vi.clearAllMocks();
         localStorage.clear();
+    });
+
+    afterEach(() => {
+        vi.restoreAllMocks();
     });
 
     it('redirects unauthenticated user to /signin', () => {
@@ -267,9 +296,135 @@ describe('EditProfile Page Component', () => {
         );
     });
 
-    it('renders Footer and ConsentsCenter inside /my-profile', () => {
-        const store = createTestStore(mockUser);
+    it('does not render an empty consents panel on a clean account, and displays My consents when active consent exists in Redux', () => {
+        const emptyStore = createTestStore(mockUser, { myConsents: [] });
 
+        const { unmount } = render(
+            <Provider store={emptyStore}>
+                <MemoryRouter initialEntries={[constantsUrls.Main.myProfile]}>
+                    <EditProfile />
+                </MemoryRouter>
+            </Provider>
+        );
+
+        expect(screen.getByRole('contentinfo')).toBeInTheDocument();
+        expect(screen.queryByTestId('consents-center')).not.toBeInTheDocument();
+        expect(screen.queryByTestId('consents-empty-state')).not.toBeInTheDocument();
+
+        unmount();
+
+        const storeWithConsent = createTestStore(mockUser, {
+            myConsents: [mockGrantedConsent],
+        });
+
+        render(
+            <Provider store={storeWithConsent}>
+                <MemoryRouter initialEntries={[constantsUrls.Main.myProfile]}>
+                    <EditProfile />
+                </MemoryRouter>
+            </Provider>
+        );
+
+        expect(screen.getByTestId('consents-center')).toBeInTheDocument();
+        expect(
+            screen.getByRole('heading', { name: 'My consents' })
+        ).toBeInTheDocument();
+    });
+
+    it('exports personal data via privacyExport endpoint and triggers JSON download without displaying scores inline', async () => {
+        const exportPayload = {
+            exportedAt: '2026-12-11T22:00:00.000Z',
+            profile: { email: 'jan.kowalski@example.com' },
+            assessments: [{ id: 'poll-1', score: 85 }],
+        };
+        let resolveExport!: (value: unknown) => void;
+        const pendingExport = new Promise((resolve) => {
+            resolveExport = resolve;
+        });
+        const getDataSpy = vi
+            .spyOn(Api, 'getData')
+            .mockReturnValue(pendingExport as Promise<unknown>);
+
+        const originalCreateObjectURL = window.URL.createObjectURL;
+        const originalRevokeObjectURL = window.URL.revokeObjectURL;
+        window.URL.createObjectURL = vi
+            .fn()
+            .mockReturnValue('blob:http://localhost/export-json');
+        window.URL.revokeObjectURL = vi.fn();
+
+        const clickSpy = vi
+            .spyOn(HTMLAnchorElement.prototype, 'click')
+            .mockImplementation(() => {});
+
+        try {
+            const store = createTestStore(mockUser);
+            render(
+                <Provider store={store}>
+                    <MemoryRouter initialEntries={[constantsUrls.Main.myProfile]}>
+                        <EditProfile />
+                    </MemoryRouter>
+                </Provider>
+            );
+
+            const createdAnchors: HTMLAnchorElement[] = [];
+            const originalCreateElement = document.createElement.bind(document);
+            vi.spyOn(document, 'createElement').mockImplementation((tagName: string) => {
+                const el = originalCreateElement(tagName);
+                if (tagName.toLowerCase() === 'a') {
+                    createdAnchors.push(el as HTMLAnchorElement);
+                }
+                return el;
+            });
+
+            const exportButton = screen.getByTestId('export-my-data-button');
+            expect(exportButton).toBeEnabled();
+
+            fireEvent.click(exportButton);
+
+            expect(getDataSpy).toHaveBeenCalledWith(constantsUrls.User.privacyExport);
+            expect(exportButton).toBeDisabled();
+            expect(exportButton).toHaveTextContent('Preparing export...');
+
+            await act(async () => {
+                resolveExport(exportPayload);
+                await pendingExport;
+            });
+
+            await waitFor(() => {
+                expect(exportButton).toBeEnabled();
+            });
+
+            expect(window.URL.createObjectURL).toHaveBeenCalledTimes(1);
+            const createdBlob = (
+                window.URL.createObjectURL as unknown as {
+                    mock: { calls: [[Blob]] };
+                }
+            ).mock.calls[0][0];
+            expect(createdBlob).toBeInstanceOf(Blob);
+            expect(createdBlob.type).toBe('application/json');
+
+            expect(createdAnchors).toHaveLength(1);
+            expect(createdAnchors[0].download).toBe('senior-vigour-personal-data.json');
+            expect(createdAnchors[0].href).toBe('blob:http://localhost/export-json');
+            expect(clickSpy).toHaveBeenCalledTimes(1);
+            expect(window.URL.revokeObjectURL).toHaveBeenCalledWith(
+                'blob:http://localhost/export-json'
+            );
+
+            // Zero health scores displayed inline on profile screen
+            expect(screen.queryByText(/score|85|points/i)).not.toBeInTheDocument();
+        } finally {
+            window.URL.createObjectURL = originalCreateObjectURL;
+            window.URL.revokeObjectURL = originalRevokeObjectURL;
+        }
+    });
+
+    it('renders inline role="alert" error when GDPR data export fails without crashing', async () => {
+        const getDataSpy = vi
+            .spyOn(Api, 'getData')
+            .mockRejectedValue(new Error('Export service unavailable'));
+
+        const store = createTestStore(mockUser);
         render(
             <Provider store={store}>
                 <MemoryRouter initialEntries={[constantsUrls.Main.myProfile]}>
@@ -278,8 +433,15 @@ describe('EditProfile Page Component', () => {
             </Provider>
         );
 
-        expect(screen.getByRole('contentinfo')).toBeInTheDocument();
-        expect(screen.getByTestId('consents-center')).toBeInTheDocument();
+        const exportButton = screen.getByTestId('export-my-data-button');
+        fireEvent.click(exportButton);
+
+        expect(getDataSpy).toHaveBeenCalledWith(constantsUrls.User.privacyExport);
+
+        const alert = await screen.findByTestId('export-my-data-error');
+        expect(alert).toHaveAttribute('role', 'alert');
+        expect(alert).toHaveTextContent('Export service unavailable');
+        expect(exportButton).toBeEnabled();
     });
 
     it('displays mapped API error when userError is present in Redux store', () => {

@@ -11,46 +11,53 @@
     padding: 20px 16px;
     display: flex;
     flex-direction: column;
-    gap: 20px;
+    gap: 16px;
     box-sizing: border-box;
     text-align: left;
 
     @media (min-width: breakpoints.$desktop) {
-        padding: 32px;
-        gap: 24px;
+        padding: 28px 32px;
+        gap: 20px;
     }
 }
 
 .headerBlock {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 6px;
 }
 
 .sectionTitle {
     margin: 0;
     font-family: fonts.$merriweather, serif;
-    font-size: mixins.fs(24px);
-    line-height: mixins.fs(34px);
+    font-size: mixins.fs(22px);
+    line-height: mixins.fs(32px);
     font-weight: 400;
     color: colors.$violet;
 
     @media (min-width: breakpoints.$desktop) {
-        font-size: mixins.fs(28px);
-        line-height: mixins.fs(38px);
+        font-size: mixins.fs(26px);
+        line-height: mixins.fs(36px);
     }
 }
 
-.sectionSubtitle {
+.educatorContactHint {
     margin: 0;
     font-family: fonts.$source-sans-3, sans-serif;
-    font-size: mixins.fs(16px);
-    line-height: mixins.fs(24px);
+    font-size: mixins.fs(15px);
+    line-height: mixins.fs(22px);
     color: colors.$almost-black;
+}
 
-    @media (min-width: breakpoints.$desktop) {
-        font-size: mixins.fs(18px);
-        line-height: mixins.fs(26px);
+.adminEmailLink {
+    color: colors.$dark-blue;
+    font-weight: 600;
+    text-decoration: underline;
+    overflow-wrap: anywhere;
+
+    &:focus-visible {
+        outline: 2px solid colors.$violet;
+        outline-offset: 2px;
     }
 }
 
@@ -66,7 +73,8 @@
     font-weight: 600;
 }
 
-.errorBanner {
+.errorBanner,
+.modalErrorBanner {
     padding: 12px 16px;
     border-radius: 10px;
     background-color: colors.$white;
@@ -79,261 +87,90 @@
     font-weight: 600;
 }
 
-.listSubsection {
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
-    width: 100%;
-}
-
-.listTitle {
-    margin: 0;
-    font-family: fonts.$merriweather, serif;
-    font-size: mixins.fs(18px);
-    line-height: mixins.fs(26px);
-    font-weight: 400;
-    color: colors.$almost-black;
-
-    @media (min-width: breakpoints.$desktop) {
-        font-size: mixins.fs(20px);
-        line-height: mixins.fs(28px);
-    }
-}
-
-.searchForm {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    width: 100%;
-
-    @media (min-width: breakpoints.$desktop) {
-        flex-direction: row;
-        align-items: center;
-    }
-}
-
-.searchInputWrapper {
-    flex: 1;
-    width: 100%;
-}
-
-.searchButton {
-    min-height: 48px;
-    padding: 10px 24px;
-    font-size: mixins.fs(16px);
-    width: 100%;
-
-    @media (min-width: breakpoints.$desktop) {
-        width: auto;
-        min-width: 140px;
-        min-height: 60px;
-        font-size: mixins.fs(18px);
-    }
-}
-
-.loadingState,
-.emptyState {
-    margin: 0;
-    padding: 16px;
-    border-radius: 10px;
-    background-color: colors.$grey5;
-    border: 1px solid colors.$grey2;
-    font-family: fonts.$source-sans-3, sans-serif;
-    font-size: mixins.fs(16px);
-    line-height: mixins.fs(24px);
-    color: colors.$almost-black;
-}
-
 .consentsList {
     list-style: none;
     margin: 0;
     padding: 0;
     display: flex;
     flex-direction: column;
-    gap: 14px;
+    gap: 12px;
     width: 100%;
 }
 
-.consentCard {
+.consentRow {
     background-color: colors.$white;
     border: 1.5px solid colors.$grey2;
     border-radius: 12px;
-    padding: 16px;
+    padding: 14px 16px;
     display: flex;
     flex-direction: column;
-    gap: 14px;
+    align-items: flex-start;
+    gap: 12px;
     box-sizing: border-box;
 
     @media (min-width: breakpoints.$desktop) {
-        padding: 20px 24px;
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+        gap: 20px;
+        padding: 16px 20px;
     }
 }
 
-.cardHeader {
+.consentRowInfo {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+    flex: 1;
+}
+
+.consentSubject {
+    font-family: fonts.$source-sans-3, sans-serif;
+    font-size: mixins.fs(17px);
+    line-height: mixins.fs(24px);
+    font-weight: 600;
+    color: colors.$almost-black;
+    overflow-wrap: anywhere;
+}
+
+.consentPurpose {
+    font-family: fonts.$source-sans-3, sans-serif;
+    font-size: mixins.fs(16px);
+    line-height: mixins.fs(22px);
+    font-weight: 600;
+    color: colors.$violet;
+}
+
+.consentMeta {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-}
-
-.statusBadge {
-    display: inline-flex;
-    align-items: center;
-    padding: 4px 12px;
-    border-radius: 999px;
+    gap: 6px 16px;
     font-family: fonts.$source-sans-3, sans-serif;
     font-size: mixins.fs(14px);
     line-height: mixins.fs(20px);
-    font-weight: 600;
-    border: 1.5px solid colors.$almost-black;
     color: colors.$almost-black;
 }
 
-.statusGranted {
-    background-color: colors.$green;
-}
-
-.statusWithdrawn {
-    background-color: colors.$grey4;
-    border-color: colors.$grey1;
+.consentDate,
+.consentPollId {
+    overflow-wrap: anywhere;
 }
 
 .withdrawButton {
+    width: 100%;
     min-height: 44px;
     padding: 8px 18px;
     font-size: mixins.fs(15px);
     border: 2px solid colors.$violet;
     color: colors.$violet;
-
-    @media (min-width: breakpoints.$desktop) {
-        font-size: mixins.fs(16px);
-    }
-}
-
-.metadataGrid {
-    margin: 0;
-    display: grid;
-    grid-template-columns: 1fr;
-    gap: 10px 24px;
-
-    @media (min-width: breakpoints.$desktop) {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-}
-
-.metadataRow {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    min-width: 0;
-}
-
-.metadataLabel {
-    font-family: fonts.$source-sans-3, sans-serif;
-    font-size: mixins.fs(14px);
-    line-height: mixins.fs(20px);
-    font-weight: 600;
-    color: colors.$violet;
-}
-
-.metadataValue {
-    margin: 0;
-    font-family: fonts.$source-sans-3, sans-serif;
-    font-size: mixins.fs(16px);
-    line-height: mixins.fs(24px);
-    color: colors.$almost-black;
-    overflow-wrap: anywhere;
-    word-break: break-word;
-}
-
-.adminContactBox {
-    background-color: colors.$grey5;
-    border: 1.5px solid colors.$grey2;
-    border-left: 5px solid colors.$violet;
-    border-radius: 12px;
-    padding: 16px;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-
-    @media (min-width: breakpoints.$desktop) {
-        padding: 20px 24px;
-    }
-}
-
-.adminContactTitle {
-    margin: 0;
-    font-family: fonts.$merriweather, serif;
-    font-size: mixins.fs(17px);
-    line-height: mixins.fs(24px);
-    font-weight: 400;
-    color: colors.$violet;
-}
-
-.adminContactBody {
-    margin: 0;
-    font-family: fonts.$source-sans-3, sans-serif;
-    font-size: mixins.fs(15px);
-    line-height: mixins.fs(22px);
-    color: colors.$almost-black;
-
-    @media (min-width: breakpoints.$desktop) {
-        font-size: mixins.fs(16px);
-        line-height: mixins.fs(24px);
-    }
-}
-
-.adminEmailLink {
-    color: colors.$dark-blue;
-    font-weight: 600;
-    text-decoration: underline;
-    overflow-wrap: anywhere;
-
-    &:focus-visible {
-        outline: 2px solid colors.$violet;
-        outline-offset: 2px;
-    }
-}
-
-.exportDataRow {
-    margin-top: 8px;
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 10px;
-}
-
-.exportDataButton {
-    min-height: 44px;
-    padding: 8px 18px;
-    font-size: mixins.fs(15px);
-    width: 100%;
+    flex-shrink: 0;
 
     @media (min-width: breakpoints.$desktop) {
         width: auto;
         font-size: mixins.fs(16px);
     }
-}
-
-.exportError {
-    margin: 0;
-    padding: 10px 14px;
-    border-radius: 8px;
-    background-color: colors.$white;
-    border: 1.5px solid colors.$red;
-    border-left-width: 4px;
-    color: colors.$almost-black;
-    font-family: fonts.$source-sans-3, sans-serif;
-    font-size: mixins.fs(14px);
-    line-height: mixins.fs(20px);
-    font-weight: 600;
-    width: 100%;
-    box-sizing: border-box;
-}
-
-.legalDocumentsBlock {
-    padding-top: 4px;
 }
 
 .modalOverlay {
@@ -364,6 +201,10 @@
     gap: 18px;
     box-sizing: border-box;
     text-align: left;
+
+    &:focus {
+        outline: none;
+    }
 
     @media (min-width: breakpoints.$desktop) {
         padding: 36px 32px;

@@ -18,7 +18,7 @@ import {
     validateGetMyConsents,
     validateWithdrawConsent,
 } from '../../src/middlewares/validators/poll';
-import { playerPollService, questionService } from '../../src/services';
+import { accountService, playerPollService, questionService } from '../../src/services';
 import { ConstantsCourse, ConstantsGlobal } from '../../src/core/constants';
 import { ApiError } from '../../src/core/errorAdapter';
 import {
@@ -1052,6 +1052,144 @@ describe('poll.controller', () => {
                     success: false,
                 })
             );
+        });
+
+        it('should wipe and hide only the withdrawn poll while leaving a second active poll intact with its results', async () => {
+            const poll1: playerPollService.Model.IPlayerPoll = {
+                _id: 'poll-senior-1',
+                playerId: 'senior-1',
+                firstName: 'Jan',
+                lastName: 'Nowak',
+                consentStatus: ConsentStatusEnum.GRANTED,
+                consentMethod: ConsentMethodEnum.SENIOR_SELF_CHECKBOX,
+                consentLanguage: 'pl',
+                consentGrantedAt: '2026-12-10T10:00:00.000Z',
+                createdAt: '2026-12-10T10:00:00.000Z',
+                status: ConstantsCourse.Game.STATUS_ENUM.FINISHED,
+                answers: [{ questionNumber: 1, points: 3, response: '1' }],
+                categoryScores: [
+                    { category: ConstantsCourse.Module.CATEGORY.MENTAL_HEALTH, points: 3 },
+                ],
+                score: 3,
+            };
+            const poll2Snapshot: playerPollService.Model.IPlayerPoll = {
+                _id: 'poll-senior-2',
+                playerId: 'senior-1',
+                firstName: 'Jan',
+                lastName: 'Nowak',
+                consentStatus: ConsentStatusEnum.GRANTED,
+                consentMethod: ConsentMethodEnum.SENIOR_SELF_CHECKBOX,
+                consentLanguage: 'pl',
+                consentGrantedAt: '2026-12-11T10:00:00.000Z',
+                createdAt: '2026-12-11T10:00:00.000Z',
+                status: ConstantsCourse.Game.STATUS_ENUM.FINISHED,
+                answers: [{ questionNumber: 2, points: 2, response: '0' }],
+                categoryScores: [
+                    { category: ConstantsCourse.Module.CATEGORY.PHYSICAL_HEALTH, points: 2 },
+                ],
+                score: 2,
+            };
+            const poll2: playerPollService.Model.IPlayerPoll = {
+                ...poll2Snapshot,
+                answers: [...(poll2Snapshot.answers ?? [])],
+                categoryScores: [...(poll2Snapshot.categoryScores ?? [])],
+            };
+
+            const pollsById = new Map<string, playerPollService.Model.IPlayerPoll>([
+                ['poll-senior-1', poll1],
+                ['poll-senior-2', poll2],
+            ]);
+
+            vi.spyOn(playerPollService.DB.Find, 'byId').mockImplementation(
+                async (id: string) => pollsById.get(id) ?? null
+            );
+            vi.spyOn(playerPollService.DB.Find, 'byQuery').mockImplementation(
+                async () => Array.from(pollsById.values())
+            );
+            const updateSpy = vi
+                .spyOn(playerPollService.DB, 'update')
+                .mockImplementation(async (id, payload) => {
+                    const existing = pollsById.get(id);
+                    if (!existing) return null;
+                    const updated = { ...existing, ...payload };
+                    pollsById.set(id, updated);
+                    return updated;
+                });
+            const accountUpdateSpy = vi.spyOn(accountService.DB, 'update');
+
+            const { req: withdrawReq, res: withdrawRes } = createMockReqRes({
+                params: {
+                    consentId: 'poll-senior-1',
+                    userId: 'senior-1',
+                    role: ConstantsGlobal.Account.ROLES_ENUM.SENIOR,
+                } as any,
+                body: { confirmWithdrawal: true },
+            });
+
+            await withdrawConsent(withdrawReq, withdrawRes);
+
+            expect(withdrawRes.status).toHaveBeenCalledWith(200);
+            expect(withdrawRes.json).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    id: 'poll-senior-1',
+                    status: ConsentStatusEnum.WITHDRAWN,
+                    withdrawalChannel: 'SELF_UI',
+                })
+            );
+            expect(updateSpy).toHaveBeenCalledTimes(1);
+            expect(updateSpy).toHaveBeenCalledWith('poll-senior-1', expect.any(Object));
+            expect(accountUpdateSpy).not.toHaveBeenCalled();
+
+            const withdrawnFirstPoll = pollsById.get('poll-senior-1');
+            expect(withdrawnFirstPoll).toMatchObject({
+                consentStatus: ConsentStatusEnum.WITHDRAWN,
+                withdrawalChannel: 'SELF_UI',
+                answers: [],
+                categoryScores: [],
+                score: 0,
+                firstName: '',
+                lastName: '',
+            });
+            expect(withdrawnFirstPoll?.consentWithdrawnAt).toBeTruthy();
+
+            expect(pollsById.get('poll-senior-2')).toEqual(poll2Snapshot);
+
+            const { req: listReq, res: listRes } = createMockReqRes({
+                params: {
+                    userId: 'senior-1',
+                    role: ConstantsGlobal.Account.ROLES_ENUM.SENIOR,
+                } as any,
+            });
+            await getPlayerPolls(listReq, listRes);
+            expect(listRes.status).toHaveBeenCalledWith(200);
+            expect(listRes.json).toHaveBeenCalledWith([poll2Snapshot]);
+
+            const { req: firstDetailReq, res: firstDetailRes } = createMockReqRes({
+                params: {
+                    playerPollId: 'poll-senior-1',
+                    userId: 'senior-1',
+                    role: ConstantsGlobal.Account.ROLES_ENUM.SENIOR,
+                } as any,
+            });
+            await getPlayerPoll(firstDetailReq, firstDetailRes);
+            expect(firstDetailRes.status).toHaveBeenCalledWith(404);
+            expect(firstDetailRes.json).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    name: 'PLAYER_POLL_NOT_FOUND',
+                    success: false,
+                })
+            );
+
+            const { req: secondDetailReq, res: secondDetailRes } = createMockReqRes({
+                params: {
+                    playerPollId: 'poll-senior-2',
+                    userId: 'senior-1',
+                    role: ConstantsGlobal.Account.ROLES_ENUM.SENIOR,
+                } as any,
+            });
+            await getPlayerPoll(secondDetailReq, secondDetailRes);
+            expect(secondDetailRes.status).toHaveBeenCalledWith(200);
+            expect(secondDetailRes.json).toHaveBeenCalledWith(poll2Snapshot);
         });
     });
 
