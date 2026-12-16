@@ -98,6 +98,45 @@ interface PinchStartState {
     midClientY: number;
 }
 
+class PdfPageFetchError extends Error {
+    readonly page: number;
+    readonly status: number | undefined;
+    readonly isMissing: boolean;
+
+    constructor(
+        page: number,
+        status: number | undefined,
+        message: string,
+        isMissing: boolean = false,
+    ) {
+        super(message);
+        this.name = 'PdfPageFetchError';
+        this.page = page;
+        this.status = status;
+        this.isMissing = isMissing;
+    }
+}
+
+interface PdfJsDocumentProxy {
+    numPages?: number;
+    getPage: (num: number) => Promise<{
+        getViewport: (options: { scale: number }) => { width: number; height: number };
+        render: (params: {
+            canvasContext: CanvasRenderingContext2D | null;
+            viewport: { width: number; height: number };
+        }) => { promise: Promise<void> };
+    }>;
+    destroy?: () => Promise<void>;
+}
+
+interface PdfJsLibLike {
+    getDocument?: (
+        src: string | { url: string; disableAutoFetch?: boolean; disableStream?: boolean },
+    ) => {
+        promise: Promise<PdfJsDocumentProxy>;
+    };
+}
+
 async function fetchPdf(url: string, lang: string, page: number): Promise<Blob> {
     const response = await fetch(url, {
         method: 'GET',
@@ -108,7 +147,26 @@ async function fetchPdf(url: string, lang: string, page: number): Promise<Blob> 
     });
 
     if (!response.ok) {
-        throw new Error(`Failed to fetch PDF: ${response.statusText}`);
+        const isMissingStatus =
+            response.status === 404 ||
+            response.status === 410 ||
+            response.status === undefined;
+        throw new PdfPageFetchError(
+            page,
+            response.status,
+            `Failed to fetch PDF: ${response.statusText || response.status || 'Unknown error'}`,
+            isMissingStatus,
+        );
+    }
+
+    const contentType = response.headers?.get?.('content-type') || '';
+    if (contentType.toLowerCase().includes('text/html')) {
+        throw new PdfPageFetchError(
+            page,
+            response.status,
+            `Unexpected HTML response when fetching PDF page ${page}`,
+            true,
+        );
     }
 
     return response.blob();
@@ -125,20 +183,7 @@ async function generatePagePreview(
     if (typeof window === 'undefined') {
         return null;
     }
-    const pdfjsLib = pdfjs as unknown as {
-        getDocument?: (src: string | { url: string }) => {
-            promise: Promise<{
-                getPage: (num: number) => Promise<{
-                    getViewport: (options: { scale: number }) => { width: number; height: number };
-                    render: (params: {
-                        canvasContext: CanvasRenderingContext2D | null;
-                        viewport: { width: number; height: number };
-                    }) => { promise: Promise<void> };
-                }>;
-                destroy?: () => Promise<void>;
-            }>;
-        };
-    };
+    const pdfjsLib = pdfjs as unknown as PdfJsLibLike;
 
     if (typeof pdfjsLib.getDocument !== 'function') {
         return null;
@@ -190,6 +235,7 @@ interface PageRendererProps {
     previewUrl?: string;
     renderTextLayer?: boolean;
     onLoadSuccess?: (dims: { originalWidth: number; originalHeight: number }) => void;
+    onPageLoadError?: (pageNumber: number) => void;
     onRenderSuccess?: (pageNumber: number) => void;
     onRegisterContainer?: (pageNumber: number, el: HTMLDivElement | null) => void;
 }
@@ -202,11 +248,14 @@ const PageRenderer: FC<PageRendererProps> = ({
     previewUrl,
     renderTextLayer = true,
     onLoadSuccess,
+    onPageLoadError,
     onRenderSuccess,
     onRegisterContainer,
 }) => {
     const [renderedUrl, setRenderedUrl] = useState<string | undefined>(undefined);
-    const isRendered = Boolean(url) && renderedUrl === url;
+    const [failedUrl, setFailedUrl] = useState<string | undefined>(undefined);
+    const isFailed = Boolean(url) && failedUrl === url;
+    const isRendered = Boolean(url) && renderedUrl === url && !isFailed;
 
     const handleRef = useCallback(
         (el: HTMLDivElement | null) => {
@@ -220,40 +269,60 @@ const PageRenderer: FC<PageRendererProps> = ({
         onRenderSuccess?.(pageNumber);
     }, [onRenderSuccess, pageNumber, url]);
 
+    const handleError = useCallback(() => {
+        if (url) {
+            setFailedUrl(url);
+        }
+        onPageLoadError?.(pageNumber);
+    }, [onPageLoadError, pageNumber, url]);
+
     // Cap DPR slightly at extreme zoom levels to prevent runaway canvas memory usage
     const baseDpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
     const cappedDpr = Math.min(baseDpr, scale >= 2.5 ? 1.5 : 2);
 
     return (
         <div ref={handleRef} className={styles.pageRenderer}>
-            {previewUrl && (
-                <img
-                    src={previewUrl}
-                    alt=""
-                    aria-hidden="true"
-                    className={styles.pagePreviewImage}
-                    style={{ opacity: isRendered ? 0 : 1 }}
-                />
-            )}
-            {url && (
-                <div
-                    className={styles.pageDocumentWrapper}
-                    style={{ opacity: isRendered || !previewUrl ? 1 : 0 }}
-                >
-                    <Document file={url} loading={null}>
-                        <Page
-                            pageNumber={1}
-                            width={width}
-                            scale={scale}
-                            devicePixelRatio={cappedDpr}
-                            loading={null}
-                            renderTextLayer={renderTextLayer}
-                            renderAnnotationLayer={false}
-                            onLoadSuccess={onLoadSuccess}
-                            onRenderSuccess={handleSuccess}
+            {isFailed ? (
+                <div className={styles.blankEndSheet} data-testid="flipbook-blank-page" />
+            ) : (
+                <>
+                    {previewUrl && (
+                        <img
+                            src={previewUrl}
+                            alt=""
+                            aria-hidden="true"
+                            className={styles.pagePreviewImage}
+                            style={{ opacity: isRendered ? 0 : 1 }}
                         />
-                    </Document>
-                </div>
+                    )}
+                    {url && (
+                        <div
+                            className={styles.pageDocumentWrapper}
+                            style={{ opacity: isRendered || !previewUrl ? 1 : 0 }}
+                        >
+                            <Document
+                                file={url}
+                                loading={null}
+                                error={null}
+                                onLoadError={handleError}
+                            >
+                                <Page
+                                    pageNumber={1}
+                                    width={width}
+                                    scale={scale}
+                                    devicePixelRatio={cappedDpr}
+                                    loading={null}
+                                    error={null}
+                                    renderTextLayer={renderTextLayer}
+                                    renderAnnotationLayer={false}
+                                    onLoadSuccess={onLoadSuccess}
+                                    onLoadError={handleError}
+                                    onRenderSuccess={handleSuccess}
+                                />
+                            </Document>
+                        </div>
+                    )}
+                </>
             )}
         </div>
     );
@@ -271,8 +340,31 @@ export const Flipbook: FC<FlipbookProps> = ({ material, onClose }) => {
         isPanelOpen: isA11yPanelOpen,
     } = useAccessibility();
     const lang = getCurrentLocale();
-    const totalPages =
+    const metadataTotalPages =
         material?.languages?.[lang]?.pages ?? material?.languages?.['en']?.pages ?? 0;
+    const materialKey = `${material?.name ?? ''}:${lang}`;
+
+    const [detectedPdfState, setDetectedPdfState] = useState<{
+        key: string;
+        pages: number | null;
+    }>({
+        key: materialKey,
+        pages: null,
+    });
+    const [unavailableCapState, setUnavailableCapState] = useState<{
+        key: string;
+        cap: number | null;
+    }>({
+        key: materialKey,
+        cap: null,
+    });
+    const detectedPdfPages =
+        detectedPdfState.key === materialKey ? detectedPdfState.pages : null;
+    const unavailableCap =
+        unavailableCapState.key === materialKey ? unavailableCapState.cap : null;
+    const baseTotalPages = detectedPdfPages ?? metadataTotalPages;
+    const totalPages =
+        unavailableCap !== null ? Math.min(baseTotalPages, unavailableCap) : baseTotalPages;
 
     const [isSpread, setIsSpread] = useState<boolean>(() =>
         isSpreadViewport(typeof window !== 'undefined' ? window.innerWidth : 1440),
@@ -294,6 +386,7 @@ export const Flipbook: FC<FlipbookProps> = ({ material, onClose }) => {
     const previewCacheRef = useRef<Map<number, string>>(new Map());
     const pageContainersRef = useRef<Map<number, HTMLDivElement | null>>(new Map());
     const inflightPromisesRef = useRef<Map<number, Promise<string>>>(new Map());
+    const failedPagesRef = useRef<Set<number>>(new Set());
     const flipTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
     const touchStartRef = useRef<{ x: number; y: number } | null>(null);
@@ -402,9 +495,109 @@ export const Flipbook: FC<FlipbookProps> = ({ material, onClose }) => {
         };
     }, []);
 
+    // Probe full PDF document metadata once to detect actual page count when supported
+    useEffect(() => {
+        let cancelled = false;
+        failedPagesRef.current.clear();
+
+        const pdfjsLib = pdfjs as unknown as PdfJsLibLike;
+        if (typeof pdfjsLib.getDocument !== 'function') {
+            return () => {
+                cancelled = true;
+            };
+        }
+
+        const detectPdfPages = async () => {
+            let pdf: PdfJsDocumentProxy | undefined;
+            try {
+                const loadingTask = pdfjsLib.getDocument?.({
+                    url: getMaterialUrl(material, lang),
+                    disableAutoFetch: true,
+                    disableStream: true,
+                });
+                if (!loadingTask?.promise) return;
+                pdf = await loadingTask.promise;
+                if (!cancelled && typeof pdf?.numPages === 'number' && pdf.numPages >= 1) {
+                    setDetectedPdfState({ key: materialKey, pages: pdf.numPages });
+                }
+            } catch {
+                // Ignore full-PDF metadata probe errors and rely on metadata/per-page fallback
+            } finally {
+                if (pdf && typeof pdf.destroy === 'function') {
+                    await pdf.destroy().catch(() => {});
+                }
+            }
+        };
+
+        detectPdfPages();
+
+        return () => {
+            cancelled = true;
+        };
+    }, [material, lang, materialKey]);
+
+    const markTrailingPageUnavailable = useCallback(
+        (failedPage: number) => {
+            if (failedPage <= 1) {
+                return;
+            }
+
+            failedPagesRef.current.add(failedPage);
+            const nextCap = Math.max(1, failedPage - 1);
+            setUnavailableCapState((prev) => {
+                const currentCap = prev.key === materialKey ? prev.cap : null;
+                return {
+                    key: materialKey,
+                    cap: currentCap === null ? nextCap : Math.min(currentCap, nextCap),
+                };
+            });
+
+            const currentSpread = getSpreadState(currentPage, totalPages, isSpread);
+            const shouldAdjustPage =
+                currentPage >= failedPage ||
+                (isSpread && currentSpread.leftPage === failedPage) ||
+                (!isSpread && currentPage === failedPage);
+
+            if (shouldAdjustPage) {
+                if (flipTimerRef.current) {
+                    clearTimeout(flipTimerRef.current);
+                    flipTimerRef.current = null;
+                }
+                setFlip(null);
+                setCurrentPage((prevPage) => {
+                    if (prevPage < failedPage) {
+                        const prevSpread = getSpreadState(prevPage, nextCap, isSpread);
+                        if (!isSpread || prevSpread.leftPage !== failedPage) {
+                            return prevPage;
+                        }
+                    }
+                    return normalizePageForMode(nextCap, nextCap, isSpread);
+                });
+            }
+        },
+        [materialKey, currentPage, totalPages, isSpread],
+    );
+
+    const handlePageLoadError = useCallback(
+        (pageNumber: number) => {
+            if (pageNumber <= 1) {
+                setError(t('flipbook.error.fetchFailed', 'Cannot fetch pdf document.'));
+                return;
+            }
+            markTrailingPageUnavailable(pageNumber);
+        },
+        [markTrailingPageUnavailable, t],
+    );
+
     // Deduplicated page fetching without polling timers
     const fetchPage = useCallback(
         (page: number): Promise<string> => {
+            if (failedPagesRef.current.has(page)) {
+                return Promise.reject(
+                    new PdfPageFetchError(page, undefined, `Page ${page} is unavailable`, true),
+                );
+            }
+
             const cached = cacheRef.current.get(page);
             if (cached) return Promise.resolve(cached);
 
@@ -944,17 +1137,42 @@ export const Flipbook: FC<FlipbookProps> = ({ material, onClose }) => {
             : [state.leftPage, state.rightPage].filter((p): p is number => p !== null);
 
         const load = async () => {
-            setError(null);
-            try {
-                const loaded = await Promise.all(
-                    pagesToLoad.map(async (p) => ({ page: p, url: await fetchPage(p) })),
-                );
-                if (!cancelled) storePageUrls(loaded);
-            } catch (err) {
-                if (!cancelled) {
-                    setError(t('flipbook.error.fetchFailed', 'Cannot fetch pdf document.'));
+            const results = await Promise.allSettled(
+                pagesToLoad.map(async (p) => ({ page: p, url: await fetchPage(p) })),
+            );
+            if (cancelled) return;
+
+            const succeeded: { page: number; url: string }[] = [];
+            const failedPagesAboveOne: number[] = [];
+            let pageOneFailed = false;
+
+            results.forEach((result, index) => {
+                const page = pagesToLoad[index];
+                if (result.status === 'fulfilled') {
+                    succeeded.push(result.value);
+                } else {
+                    console.error(result.reason);
+                    if (page <= 1) {
+                        pageOneFailed = true;
+                    } else {
+                        failedPagesAboveOne.push(page);
+                    }
                 }
-                console.error(err);
+            });
+
+            if (succeeded.length > 0) {
+                storePageUrls(succeeded);
+            }
+
+            if (pageOneFailed) {
+                setError(t('flipbook.error.fetchFailed', 'Cannot fetch pdf document.'));
+                return;
+            }
+
+            setError(null);
+
+            if (failedPagesAboveOne.length > 0) {
+                markTrailingPageUnavailable(Math.min(...failedPagesAboveOne));
             }
         };
 
@@ -965,7 +1183,7 @@ export const Flipbook: FC<FlipbookProps> = ({ material, onClose }) => {
         return () => {
             cancelled = true;
         };
-    }, [currentPage, isSpread, totalPages, fetchPage, storePageUrls, t]);
+    }, [currentPage, isSpread, totalPages, fetchPage, storePageUrls, markTrailingPageUnavailable, t]);
 
     const handlePageLoad = useCallback(
         ({ originalWidth, originalHeight }: { originalWidth: number; originalHeight: number }) => {
@@ -993,7 +1211,7 @@ export const Flipbook: FC<FlipbookProps> = ({ material, onClose }) => {
 
     // Prefetch neighbouring pages and offscreen previews in the background
     useEffect(() => {
-        if (!totalPages) return;
+        if (!totalPages || error) return;
         let cancelled = false;
         const pagesToPrefetch: number[] = [];
 
@@ -1020,15 +1238,18 @@ export const Flipbook: FC<FlipbookProps> = ({ material, onClose }) => {
                         }
                     }
                 })
-                .catch(() => {
-                    // prefetch failures are silent
+                .catch((err) => {
+                    if (cancelled) return;
+                    if (err instanceof PdfPageFetchError && err.isMissing && err.page > 1) {
+                        markTrailingPageUnavailable(err.page);
+                    }
                 });
         });
 
         return () => {
             cancelled = true;
         };
-    }, [currentPage, totalPages, fetchPage, storePageUrls, basePageWidth]);
+    }, [currentPage, totalPages, error, fetchPage, storePageUrls, basePageWidth, markTrailingPageUnavailable]);
 
     const handleRegisterContainer = useCallback((pageNumber: number, el: HTMLDivElement | null) => {
         if (el) {
@@ -1067,6 +1288,7 @@ export const Flipbook: FC<FlipbookProps> = ({ material, onClose }) => {
                 previewUrl={pagePreviews[page]}
                 renderTextLayer={enableTextLayer}
                 onLoadSuccess={handlePageLoad}
+                onPageLoadError={handlePageLoadError}
                 onRenderSuccess={handlePageRenderSuccess}
                 onRegisterContainer={handleRegisterContainer}
             />

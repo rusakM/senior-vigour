@@ -252,6 +252,12 @@
     overflow: hidden;
 }
 
+.blankEndSheet {
+    width: 100%;
+    height: 100%;
+    background-color: colors.$white;
+}
+
 .pageDocumentWrapper {
     position: relative;
     width: 100%;

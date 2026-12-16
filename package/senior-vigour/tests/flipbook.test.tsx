@@ -720,6 +720,230 @@ describe('Flipbook Component', () => {
         });
     });
 
+    it('still displays Cannot fetch pdf document. when page 1 returns 404 even if trailing pages exist', async () => {
+        global.fetch = vi.fn().mockImplementation(async (_url: string, init?: RequestInit) => {
+            const headers = init?.headers as Record<string, string> | undefined;
+            const page = Number(headers?.['X-Page'] ?? '1');
+            if (page === 1) {
+                return {
+                    ok: false,
+                    status: 404,
+                    statusText: 'Not Found',
+                } as unknown as Response;
+            }
+            return {
+                ok: true,
+                status: 200,
+                statusText: 'OK',
+                blob: async () => new Blob([`dummy pdf content page ${page}`], { type: 'application/pdf' }),
+            } as unknown as Response;
+        });
+
+        render(<Flipbook material={createMockMaterial(8)} />);
+
+        await waitFor(() => {
+            expect(screen.getByTestId('flipbook-error')).toHaveTextContent(
+                'Cannot fetch pdf document.',
+            );
+        });
+    });
+
+    it('dynamically narrows to 6–7/7 in spread mode (1440px) when metadata says 8 pages but page 8 returns 404', async () => {
+        setViewportWidth(1440);
+        global.fetch = vi.fn().mockImplementation(async (_url: string, init?: RequestInit) => {
+            const headers = init?.headers as Record<string, string> | undefined;
+            const page = Number(headers?.['X-Page'] ?? '1');
+            if (page >= 8) {
+                return {
+                    ok: false,
+                    status: 404,
+                    statusText: 'Not Found',
+                } as unknown as Response;
+            }
+            return {
+                ok: true,
+                status: 200,
+                statusText: 'OK',
+                blob: async () => new Blob([`dummy pdf content page ${page}`], { type: 'application/pdf' }),
+            } as unknown as Response;
+        });
+
+        render(<Flipbook material={createMockMaterial(8)} />);
+
+        await waitFor(() => {
+            expect(screen.getByTestId('mock-document')).toBeInTheDocument();
+        });
+
+        const nextBtn = screen.getByTestId('flipbook-next-page');
+        const prevBtn = screen.getByTestId('flipbook-prev-page');
+
+        // Step forward: prefetch on spread 2–3 hits page 8 (404) and narrows totalPages to 7
+        fireEvent.click(nextBtn);
+        await waitFor(() => {
+            expect(screen.getByTestId('flipbook-page-indicator')).toHaveTextContent('2–3/7');
+        });
+
+        fireEvent.click(nextBtn);
+        expect(screen.getByTestId('flipbook-page-indicator')).toHaveTextContent('4–5/7');
+
+        fireEvent.click(nextBtn);
+        expect(screen.getByTestId('flipbook-page-indicator')).toHaveTextContent('6–7/7');
+        expect(nextBtn).toBeDisabled();
+        expect(screen.queryByTestId('flipbook-error')).not.toBeInTheDocument();
+
+        fireEvent.click(prevBtn);
+        expect(screen.getByTestId('flipbook-page-indicator')).toHaveTextContent('4–5/7');
+        expect(nextBtn).not.toBeDisabled();
+    });
+
+    it('dynamically narrows to 7/7 in single-page mode (390px) when metadata says 8 pages but page 8 returns 404', async () => {
+        setViewportWidth(390);
+        global.fetch = vi.fn().mockImplementation(async (_url: string, init?: RequestInit) => {
+            const headers = init?.headers as Record<string, string> | undefined;
+            const page = Number(headers?.['X-Page'] ?? '1');
+            if (page >= 8) {
+                return {
+                    ok: false,
+                    status: 404,
+                    statusText: 'Not Found',
+                } as unknown as Response;
+            }
+            return {
+                ok: true,
+                status: 200,
+                statusText: 'OK',
+                blob: async () => new Blob([`dummy pdf content page ${page}`], { type: 'application/pdf' }),
+            } as unknown as Response;
+        });
+
+        render(<Flipbook material={createMockMaterial(8)} />);
+
+        await waitFor(() => {
+            expect(screen.getByTestId('mock-document')).toBeInTheDocument();
+        });
+
+        const nextBtn = screen.getByTestId('flipbook-next-page');
+        for (let i = 1; i < 7; i++) {
+            fireEvent.click(nextBtn);
+        }
+
+        await waitFor(() => {
+            expect(screen.getByTestId('flipbook-page-indicator')).toHaveTextContent('7/7');
+        });
+        expect(nextBtn).toBeDisabled();
+        expect(screen.queryByTestId('flipbook-error')).not.toBeInTheDocument();
+
+        fireEvent.click(screen.getByTestId('flipbook-prev-page'));
+        expect(screen.getByTestId('flipbook-page-indicator')).toHaveTextContent('6/7');
+    });
+
+    it('clamps smoothly to 6–7/7 without flipbook-error when jumping via End key from page 1 to missing page 8 (404)', async () => {
+        setViewportWidth(1440);
+        global.fetch = vi.fn().mockImplementation(async (_url: string, init?: RequestInit) => {
+            const headers = init?.headers as Record<string, string> | undefined;
+            const page = Number(headers?.['X-Page'] ?? '1');
+            if (page >= 8) {
+                return {
+                    ok: false,
+                    status: 404,
+                    statusText: 'Not Found',
+                } as unknown as Response;
+            }
+            return {
+                ok: true,
+                status: 200,
+                statusText: 'OK',
+                blob: async () => new Blob([`dummy pdf content page ${page}`], { type: 'application/pdf' }),
+            } as unknown as Response;
+        });
+
+        render(<Flipbook material={createMockMaterial(8)} />);
+
+        await waitFor(() => {
+            expect(screen.getByTestId('mock-document')).toBeInTheDocument();
+        });
+
+        fireEvent.keyDown(window, { key: 'End' });
+
+        await waitFor(() => {
+            expect(screen.getByTestId('flipbook-page-indicator')).toHaveTextContent('6–7/7');
+        });
+        expect(screen.getByTestId('flipbook-next-page')).toBeDisabled();
+        expect(screen.queryByTestId('flipbook-error')).not.toBeInTheDocument();
+        expect(screen.queryByTestId('flipbook-flipping-leaf')).not.toBeInTheDocument();
+    });
+
+    it('treats SPA HTML fallback (200 OK text/html) on trailing page 8 as unavailable without flipbook-error', async () => {
+        setViewportWidth(1440);
+        global.fetch = vi.fn().mockImplementation(async (_url: string, init?: RequestInit) => {
+            const headers = init?.headers as Record<string, string> | undefined;
+            const page = Number(headers?.['X-Page'] ?? '1');
+            if (page >= 8) {
+                return {
+                    ok: true,
+                    status: 200,
+                    statusText: 'OK',
+                    headers: {
+                        get: (name: string) =>
+                            name.toLowerCase() === 'content-type' ? 'text/html; charset=utf-8' : null,
+                    },
+                    blob: async () => new Blob(['<!doctype html>'], { type: 'text/html' }),
+                } as unknown as Response;
+            }
+            return {
+                ok: true,
+                status: 200,
+                statusText: 'OK',
+                headers: {
+                    get: (name: string) =>
+                        name.toLowerCase() === 'content-type' ? 'application/pdf' : null,
+                },
+                blob: async () => new Blob([`dummy pdf content page ${page}`], { type: 'application/pdf' }),
+            } as unknown as Response;
+        });
+
+        render(<Flipbook material={createMockMaterial(8)} />);
+
+        await waitFor(() => {
+            expect(screen.getByTestId('mock-document')).toBeInTheDocument();
+        });
+
+        fireEvent.keyDown(window, { key: 'End' });
+
+        await waitFor(() => {
+            expect(screen.getByTestId('flipbook-page-indicator')).toHaveTextContent('6–7/7');
+        });
+        expect(screen.getByTestId('flipbook-next-page')).toBeDisabled();
+        expect(screen.queryByTestId('flipbook-error')).not.toBeInTheDocument();
+    });
+
+    it('detects actual page count from pdfjs.getDocument (numPages: 10) and navigates beyond metadata pages: 8', async () => {
+        const { pdfjs } = await import('react-pdf');
+        const mockDestroy = vi.fn().mockResolvedValue(undefined);
+        const mockGetDocument = vi.fn().mockImplementation(() => ({
+            promise: Promise.resolve({
+                numPages: 10,
+                destroy: mockDestroy,
+            }),
+        }));
+        (pdfjs as unknown as { getDocument?: unknown }).getDocument = mockGetDocument;
+
+        try {
+            render(<Flipbook material={createMockMaterial(8)} />);
+
+            await waitFor(() => {
+                expect(screen.getByTestId('flipbook-page-indicator')).toHaveTextContent('1/10');
+            });
+            expect(mockDestroy).toHaveBeenCalled();
+
+            fireEvent.keyDown(window, { key: 'End' });
+            expect(screen.getByTestId('flipbook-page-indicator')).toHaveTextContent('10/10');
+            expect(screen.getByTestId('flipbook-next-page')).toBeDisabled();
+        } finally {
+            delete (pdfjs as unknown as { getDocument?: unknown }).getDocument;
+        }
+    });
+
     it('revokes cached blob URLs on unmount', async () => {
         const { unmount } = render(<Flipbook material={mockMaterial} />);
 
