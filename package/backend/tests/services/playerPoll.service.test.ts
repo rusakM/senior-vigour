@@ -374,18 +374,28 @@ describe('playerPoll.service', () => {
             expect(createSpy).not.toHaveBeenCalled();
         });
 
-        it('should throw SENIOR_DETAILS_REQUIRED ApiError when MENTOR starts poll without senior firstName or lastName', async () => {
+        it('should throw SENIOR_DETAILS_REQUIRED ApiError when MENTOR starts poll without senior firstName/lastName or with whitespace-only names', async () => {
             const createSpy = vi.spyOn(DB, 'create');
 
-            await expect(
-                Helpers.createPlayerPoll({
-                    playerId: 'mentor-1',
-                    role: ConstantsGlobal.Account.ROLES_ENUM.MENTOR,
-                    firstName: '',
-                    lastName: 'Kowalska',
-                    consent: validEducatorOralConsent,
-                })
-            ).rejects.toThrowError(ApiError);
+            const invalidNameCases = [
+                { firstName: '', lastName: 'Kowalska' },
+                { firstName: '   ', lastName: 'Kowalska' },
+                { firstName: 'Anna', lastName: '   ' },
+            ];
+
+            for (const names of invalidNameCases) {
+                await expect(
+                    Helpers.createPlayerPoll({
+                        playerId: 'mentor-1',
+                        role: ConstantsGlobal.Account.ROLES_ENUM.MENTOR,
+                        firstName: names.firstName,
+                        lastName: names.lastName,
+                        consent: validEducatorOralConsent,
+                    })
+                ).rejects.toMatchObject({
+                    name: 'SENIOR_DETAILS_REQUIRED',
+                });
+            }
 
             expect(createSpy).not.toHaveBeenCalled();
         });

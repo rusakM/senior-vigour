@@ -24,12 +24,10 @@ import {
     selectIsSubmittingAnswer,
     selectPollError,
     selectPollQuestions,
-    selectSeniorDetails,
 } from '../../redux/poll/poll.selectors';
 import {
     clearActivePoll,
     resetPollState,
-    setSeniorDetails as setSeniorDetailsAction,
     startPollStart,
     submitAnswerStart,
 } from '../../redux/poll/poll.actions';
@@ -66,7 +64,6 @@ const Questionnaire: FC<QuestionnaireProps> = ({
     const isStartingPoll = useAppSelector(selectIsStartingPoll);
     const isSubmittingAnswer = useAppSelector(selectIsSubmittingAnswer);
     const pollError = useAppSelector(selectPollError);
-    const seniorDetails = useAppSelector(selectSeniorDetails);
 
     const [initialFinishedPollId] = useState<string | null>(() =>
         activePoll?.status === PollStatusEnum.FINISHED ? activePoll._id : null
@@ -127,28 +124,24 @@ const Questionnaire: FC<QuestionnaireProps> = ({
         navigate(constantsUrls.Main.materials);
     };
 
-    const handleSeniorDetailsSubmit = (details: ISeniorDetails) => {
-        dispatch(setSeniorDetailsAction(details));
+    const handleMentorStart = (details: ISeniorDetails) => {
+        if (isStartingPoll) {
+            return;
+        }
         if (onSubmitSeniorDetails) {
             onSubmitSeniorDetails(details);
         }
+        if (onStartTest) {
+            onStartTest();
+        }
+        dispatch(startPollStart(details));
     };
-
-    const effectiveSeniorDetails = isStaleCompletedPoll ? null : seniorDetails;
 
     const handleStartTest = (consent?: SurveyConsentSubmissionPayload) => {
         if (onStartTest) {
             onStartTest();
         }
-        const resolvedConsent = consent ?? effectiveSeniorDetails?.consent;
-        const payload =
-            effectiveSeniorDetails || resolvedConsent
-                ? {
-                      ...(effectiveSeniorDetails ?? {}),
-                      ...(resolvedConsent ? { consent: resolvedConsent } : {}),
-                  }
-                : undefined;
-        dispatch(startPollStart(payload));
+        dispatch(startPollStart(consent ? { consent } : undefined));
     };
 
     const handleSubmitAnswer = (response: string) => {
@@ -162,15 +155,13 @@ const Questionnaire: FC<QuestionnaireProps> = ({
         );
     };
 
-    if (
-        isMentor &&
-        !effectiveSeniorDetails &&
-        (!activePoll || isStaleCompletedPoll)
-    ) {
+    if (isMentor && !children && (!activePoll || isStaleCompletedPoll)) {
         return (
             <SeniorDetailsForm
                 sessionKey={activePoll?._id ?? null}
-                onSubmit={handleSeniorDetailsSubmit}
+                isStarting={isStartingPoll}
+                errorMessage={pollError}
+                onSubmit={handleMentorStart}
                 onBack={handleBackToMaterials}
             />
         );

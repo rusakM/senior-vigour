@@ -174,6 +174,60 @@ describe('poll.controller', () => {
             expect(res.json).toHaveBeenCalledWith(mockPoll);
         });
 
+        it('should create exactly one poll with _id, mentorId, trimmed names, and server consentGrantedAt on single MENTOR startPoll call', async () => {
+            const createDbSpy = vi
+                .spyOn(playerPollService.DB, 'create')
+                .mockImplementation(async (payload) => ({
+                    _id: 'poll-mentor-single-1',
+                    ...payload,
+                }));
+
+            const { req, res } = createMockReqRes({
+                params: {
+                    userId: 'mentor-1',
+                    role: ConstantsGlobal.Account.ROLES_ENUM.MENTOR,
+                } as any,
+                body: {
+                    firstName: '  Anna  ',
+                    lastName: '  Kowalska  ',
+                    consent: {
+                        accepted: true,
+                        method: ConsentMethodEnum.EDUCATOR_PAPER_STATEMENT,
+                        language: 'PL',
+                        paperDocumentReference: ' FORM-77 ',
+                    },
+                },
+            });
+            const next = vi.fn() as NextFunction;
+
+            const beforeMs = Date.now();
+            validateStartPoll(req, res, next);
+            expect(next).toHaveBeenCalledTimes(1);
+
+            await startPoll(req, res);
+            const afterMs = Date.now();
+
+            expect(createDbSpy).toHaveBeenCalledTimes(1);
+            expect(res.status).toHaveBeenCalledWith(200);
+
+            const responsePayload = (res.json as ReturnType<typeof vi.fn>).mock.calls[0][0];
+            expect(responsePayload).toMatchObject({
+                _id: 'poll-mentor-single-1',
+                playerId: 'mentor-1',
+                mentorId: 'mentor-1',
+                firstName: 'Anna',
+                lastName: 'Kowalska',
+                consentStatus: ConsentStatusEnum.GRANTED,
+                consentMethod: ConsentMethodEnum.EDUCATOR_PAPER_STATEMENT,
+                consentLanguage: 'pl',
+                paperDocumentReference: 'FORM-77',
+            });
+            const grantedAtMs = Date.parse(responsePayload.consentGrantedAt);
+            expect(Number.isNaN(grantedAtMs)).toBe(false);
+            expect(grantedAtMs).toBeGreaterThanOrEqual(beforeMs);
+            expect(grantedAtMs).toBeLessThanOrEqual(afterMs);
+        });
+
         it('should pass consent in DTO for SENIOR startPoll', async () => {
             const mockPoll: playerPollService.Model.IPlayerPoll = {
                 _id: 'poll-senior-1',
@@ -532,6 +586,46 @@ describe('poll.controller', () => {
                 expect((error as ApiError).name).toBe('VALIDATION_ERROR');
             }
             expect(next).not.toHaveBeenCalled();
+        });
+
+        it('validateStartPoll should reject whitespace-only firstName or lastName with VALIDATION_ERROR for MENTOR role', () => {
+            const whitespaceBodies = [
+                {
+                    firstName: '   ',
+                    lastName: 'Kowalska',
+                    consent: {
+                        accepted: true,
+                        method: ConsentMethodEnum.EDUCATOR_ORAL_CONFIRMATION,
+                        language: 'pl',
+                    },
+                },
+                {
+                    firstName: 'Anna',
+                    lastName: '   ',
+                    consent: {
+                        accepted: true,
+                        method: ConsentMethodEnum.EDUCATOR_ORAL_CONFIRMATION,
+                        language: 'pl',
+                    },
+                },
+            ];
+
+            for (const body of whitespaceBodies) {
+                const { req, res } = createMockReqRes({
+                    params: { role: ConstantsGlobal.Account.ROLES_ENUM.MENTOR } as any,
+                    body,
+                });
+                const next = vi.fn() as NextFunction;
+
+                try {
+                    validateStartPoll(req, res, next);
+                    expect.unreachable('Expected VALIDATION_ERROR');
+                } catch (error) {
+                    expect(error).toBeInstanceOf(ApiError);
+                    expect((error as ApiError).name).toBe('VALIDATION_ERROR');
+                }
+                expect(next).not.toHaveBeenCalled();
+            }
         });
 
         it('validateStartPoll should pass and sanitize req.body for MENTOR role with EDUCATOR_ORAL_CONFIRMATION', () => {

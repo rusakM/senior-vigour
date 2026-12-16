@@ -240,6 +240,24 @@ describe('LegalDocumentModal Component', () => {
         );
     });
 
+    it('renders Print button and calls window.print() when clicked', () => {
+        const printSpy = vi.spyOn(window, 'print').mockImplementation(() => {});
+
+        render(
+            <LegalDocumentModal
+                isOpen={true}
+                documentType={LegalDocumentTypeEnum.PRIVACY_POLICY}
+                locale="en"
+                onClose={vi.fn()}
+            />,
+        );
+
+        const printBtn = screen.getByTestId('legal-modal-print');
+        expect(printBtn).toHaveTextContent('Print');
+        fireEvent.click(printBtn);
+        expect(printSpy).toHaveBeenCalledTimes(1);
+    });
+
     it('automatically falls back to English and shows fallback banner when non-English PDF fails to load, then shows error if English also fails', () => {
         const onFallbackUsed = vi.fn();
         const { rerender } = render(

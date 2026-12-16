@@ -199,6 +199,10 @@ const LegalDocumentModalDialog: FC<LegalDocumentModalDialogProps> = ({
         downloadLegalDocument(activeFileUrl, activeFileName);
     }, [activeFileUrl, activeFileName]);
 
+    const handlePrint = useCallback(() => {
+        window.print?.();
+    }, []);
+
     const zoomPercent = `${Math.round(zoom * 100)}%`;
     const horizontalPadding = viewerWidth >= 768 ? 48 : 24;
     const basePageWidth = Math.max(
@@ -335,6 +339,15 @@ const LegalDocumentModalDialog: FC<LegalDocumentModalDialogProps> = ({
                         >
                             <img src={BtnDownload} alt="" aria-hidden="true" />
                             <span>{t('legalModal.downloadPdf', 'Download PDF')}</span>
+                        </button>
+
+                        <button
+                            type="button"
+                            className={styles.printBtn}
+                            onClick={handlePrint}
+                            data-testid="legal-modal-print"
+                        >
+                            {t('legalModal.print', 'Print')}
                         </button>
 
                         <a

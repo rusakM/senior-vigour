@@ -19,26 +19,21 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    justify-content: center;
-    padding: 32px 20px 48px;
+    justify-content: flex-start;
+    padding: 24px 16px 48px;
     position: relative;
     z-index: 1;
     width: 100%;
     box-sizing: border-box;
 
     @media (min-width: breakpoints.$desktop) {
-        padding: 40px 24px 80px;
+        padding: 36px 24px 80px;
     }
 }
 
-.consentCard {
+.formCard {
     width: 100%;
     max-width: 920px;
-    box-sizing: border-box;
-}
-
-.rodoSection {
-    width: 100%;
     display: flex;
     flex-direction: column;
     align-items: stretch;
@@ -51,11 +46,25 @@
     }
 }
 
-.rodoNoticePanel {
+.title {
+    margin: 0;
+    font-family: fonts.$merriweather, serif;
+    font-size: mixins.fs(24px);
+    line-height: mixins.fs(34px);
+    font-weight: 400;
+    color: colors.$violet;
+    text-align: left;
+
+    @media (min-width: breakpoints.$desktop) {
+        font-size: mixins.fs(34px);
+        line-height: mixins.fs(46px);
+    }
+}
+
+.sectionBlock {
     width: 100%;
-    background-color: colors.$grey5;
+    background-color: colors.$white;
     border: 1.5px solid colors.$grey2;
-    border-left: 5px solid colors.$violet;
     border-radius: 12px;
     padding: 16px;
     display: flex;
@@ -64,27 +73,91 @@
     box-sizing: border-box;
 
     @media (min-width: breakpoints.$desktop) {
-        padding: 24px 28px;
+        padding: 20px 24px;
         gap: 16px;
     }
 }
 
-.consentTitle {
+.enterDataHint {
     margin: 0;
-    font-family: fonts.$merriweather, serif;
-    font-size: mixins.fs(24px);
-    line-height: mixins.fs(34px);
-    font-weight: 400;
-    color: colors.$violet;
+    font-family: fonts.$source-sans-3, sans-serif;
+    font-size: mixins.fs(15px);
+    line-height: mixins.fs(22px);
+    font-weight: 600;
+    color: colors.$header-black;
 
     @media (min-width: breakpoints.$desktop) {
-        font-size: mixins.fs(32px);
-        line-height: mixins.fs(44px);
+        font-size: mixins.fs(17px);
+        line-height: mixins.fs(25px);
     }
 }
 
-.rodoIntro,
-.rodoLanguageWarning {
+.namesRow {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    width: 100%;
+
+    @media (min-width: breakpoints.$desktop) {
+        flex-direction: row;
+        gap: 20px;
+    }
+}
+
+.nameInputWrapper {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.fieldLabel {
+    font-family: fonts.$source-sans-3, sans-serif;
+    font-size: mixins.fs(15px);
+    line-height: mixins.fs(22px);
+    font-weight: 600;
+    color: colors.$almost-black;
+
+    @media (min-width: breakpoints.$desktop) {
+        font-size: mixins.fs(17px);
+        line-height: mixins.fs(25px);
+    }
+}
+
+.readAloudBox {
+    width: 100%;
+    background-color: colors.$grey5;
+    border: 1.5px solid colors.$grey2;
+    border-left: 5px solid colors.$violet;
+    border-radius: 12px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    box-sizing: border-box;
+
+    @media (min-width: breakpoints.$desktop) {
+        padding: 20px 24px;
+        gap: 10px;
+    }
+}
+
+.sectionHeading {
+    margin: 0;
+    font-family: fonts.$source-sans-3, sans-serif;
+    font-size: mixins.fs(16px);
+    line-height: mixins.fs(24px);
+    font-weight: 700;
+    color: colors.$violet;
+
+    @media (min-width: breakpoints.$desktop) {
+        font-size: mixins.fs(18px);
+        line-height: mixins.fs(26px);
+    }
+}
+
+.readAloudText {
     margin: 0;
     font-family: fonts.$source-sans-3, sans-serif;
     font-size: mixins.fs(16px);
@@ -97,20 +170,24 @@
     }
 }
 
-.rodoLanguageWarning {
-    font-weight: 600;
-    color: colors.$header-black;
-}
-
-.rodoDetailsList {
-    margin: 0;
-    padding-left: 1.25em;
+.clauseBox {
+    width: 100%;
+    background-color: colors.$white;
+    border: 1.5px solid colors.$grey2;
+    border-radius: 12px;
+    padding: 16px;
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 12px;
+    box-sizing: border-box;
+
+    @media (min-width: breakpoints.$desktop) {
+        padding: 18px 24px;
+    }
 }
 
-.rodoDetailItem {
+.clauseText {
+    margin: 0;
     font-family: fonts.$source-sans-3, sans-serif;
     font-size: mixins.fs(15px);
     line-height: mixins.fs(23px);
@@ -122,43 +199,78 @@
     }
 }
 
-.printActionRow {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 12px;
-    padding-top: 4px;
-}
-
-.printNoticeButton {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-height: 44px;
-    padding: 8px 18px;
-    border-radius: 999px;
-    border: 1.5px solid colors.$almost-black;
-    background-color: colors.$white;
-    color: colors.$almost-black;
-    font-family: fonts.$source-sans-3, sans-serif;
-    font-size: mixins.fs(15px);
-    line-height: mixins.fs(22px);
+.inlineLink,
+.inlineLinkButton {
+    display: inline;
+    padding: 0;
+    margin: 0;
+    border: none;
+    background: transparent;
+    font-family: inherit;
+    font-size: inherit;
+    line-height: inherit;
     font-weight: 600;
+    color: colors.$dark-blue;
+    text-decoration: underline;
     cursor: pointer;
-    transition: background-color 0.2s ease;
 
     &:hover {
-        background-color: colors.$grey4;
+        opacity: 0.85;
     }
 
     &:focus-visible {
         outline: 2px solid colors.$violet;
         outline-offset: 2px;
+        border-radius: 4px;
     }
+}
+
+.fallbackWarning {
+    padding: 12px 14px;
+    border-radius: 8px;
+    background-color: colors.$orange;
+    border: 1.5px solid colors.$violet;
+    border-left-width: 5px;
+    color: colors.$almost-black;
+    font-family: fonts.$source-sans-3, sans-serif;
+    font-size: mixins.fs(15px);
+    line-height: mixins.fs(22px);
+    font-weight: 600;
 
     @media (min-width: breakpoints.$desktop) {
-        font-size: mixins.fs(16px);
-        line-height: mixins.fs(24px);
-        padding: 10px 22px;
+        padding: 14px 18px;
+        font-size: mixins.fs(17px);
+        line-height: mixins.fs(25px);
+    }
+}
+
+.attestationGroup {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.attestationWrapper {
+    width: 100%;
+    padding: 14px 16px;
+    background-color: colors.$white;
+    border: 1.5px solid colors.$grey2;
+    border-radius: 12px;
+    box-sizing: border-box;
+
+    @media (min-width: breakpoints.$desktop) {
+        padding: 16px 24px;
+    }
+}
+
+.attestationCheckbox {
+    font-size: mixins.fs(16px);
+    line-height: mixins.fs(24px);
+    color: colors.$almost-black;
+
+    @media (min-width: breakpoints.$desktop) {
+        font-size: mixins.fs(18px);
+        line-height: mixins.fs(27px);
     }
 }
 
@@ -257,188 +369,26 @@
     padding-top: 4px;
 }
 
-.fieldLabel {
-    font-family: fonts.$source-sans-3, sans-serif;
-    font-size: mixins.fs(15px);
-    line-height: mixins.fs(22px);
-    font-weight: 600;
-    color: colors.$almost-black;
-
-    @media (min-width: breakpoints.$desktop) {
-        font-size: mixins.fs(17px);
-        line-height: mixins.fs(25px);
-    }
-}
-
-.attestationWrapper {
-    width: 100%;
-    padding: 14px 16px;
-    background-color: colors.$white;
-    border: 1.5px solid colors.$grey2;
-    border-radius: 12px;
-    box-sizing: border-box;
-
-    @media (min-width: breakpoints.$desktop) {
-        padding: 18px 24px;
-    }
-}
-
-.attestationCheckbox {
-    font-size: mixins.fs(16px);
-    line-height: mixins.fs(24px);
-    color: colors.$almost-black;
-
-    @media (min-width: breakpoints.$desktop) {
-        font-size: mixins.fs(18px);
-        line-height: mixins.fs(27px);
-    }
-}
-
-.consentErrorMessage {
+.fieldError,
+.apiErrorMessage {
     width: 100%;
     margin: 0;
-    padding: 12px 16px;
+    padding: 10px 14px;
     border-radius: 8px;
     border: 1.5px solid colors.$red;
     background-color: colors.$white;
     font-family: fonts.$source-sans-3, sans-serif;
-    font-size: mixins.fs(16px);
-    line-height: mixins.fs(24px);
+    font-size: mixins.fs(15px);
+    line-height: mixins.fs(22px);
     font-weight: 600;
     color: colors.$red;
     text-align: left;
     box-sizing: border-box;
 
     @media (min-width: breakpoints.$desktop) {
-        font-size: mixins.fs(18px);
-        line-height: mixins.fs(26px);
-        padding: 14px 20px;
-    }
-}
-
-.consentButtonsRow {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: center;
-    gap: 16px;
-    padding-top: 8px;
-
-    @media (min-width: breakpoints.$desktop) {
-        gap: 24px;
-    }
-}
-
-.proceedButton {
-    min-height: 54px;
-    padding: 12px 24px;
-    font-size: mixins.fs(18px);
-    line-height: mixins.fs(24px);
-    font-weight: 600;
-    white-space: normal;
-
-    @media (min-width: breakpoints.$desktop) {
-        min-height: 64px;
-        padding: 14px 32px;
-        font-size: mixins.fs(20px);
-        line-height: mixins.fs(28px);
-    }
-}
-
-.declineButton {
-    min-height: 54px;
-    padding: 12px 24px;
-    font-size: mixins.fs(18px);
-    line-height: mixins.fs(24px);
-    font-weight: 600;
-    white-space: normal;
-    background-color: colors.$almost-white !important;
-    border: 2px solid colors.$almost-black !important;
-    color: colors.$almost-black !important;
-
-    &:hover {
-        background-color: colors.$grey4 !important;
-    }
-
-    @media (min-width: breakpoints.$desktop) {
-        min-height: 64px;
-        padding: 14px 32px;
-        font-size: mixins.fs(20px);
-        line-height: mixins.fs(28px);
-    }
-}
-
-.card {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    width: 100%;
-    max-width: 362px;
-    box-sizing: border-box;
-    text-align: center;
-
-    @media (min-width: breakpoints.$desktop) {
-        max-width: 622px;
-    }
-}
-
-.illustration {
-    width: 230px;
-    height: 212px;
-    object-fit: contain;
-    margin-bottom: 24px;
-
-    @media (min-width: breakpoints.$desktop) {
-        width: 290px;
-        height: 268px;
-        margin-bottom: 28px;
-    }
-}
-
-.title {
-    font-family: fonts.$merriweather, serif;
-    font-size: mixins.fs(30px);
-    line-height: mixins.fs(44px);
-    font-weight: 400;
-    color: colors.$violet;
-    margin: 0 0 24px;
-
-    @media (min-width: breakpoints.$desktop) {
-        font-size: mixins.fs(40px);
-        line-height: mixins.fs(60px);
-        margin: 0 0 36px;
-    }
-}
-
-.namesRow {
-    display: flex;
-    flex-direction: row;
-    gap: 12px;
-    width: 100%;
-    margin-bottom: 32px;
-
-    @media (min-width: breakpoints.$desktop) {
-        gap: 24px;
-        margin-bottom: 44px;
-    }
-}
-
-.nameInputWrapper {
-    flex: 1;
-    min-width: 0;
-}
-
-.errorMessage {
-    font-family: fonts.$source-sans-3, sans-serif;
-    font-size: mixins.fs(16px);
-    line-height: mixins.fs(24px);
-    color: colors.$red;
-    margin: -16px 0 20px;
-    text-align: center;
-
-    @media (min-width: breakpoints.$desktop) {
-        font-size: mixins.fs(18px);
-        margin: -24px 0 24px;
+        font-size: mixins.fs(17px);
+        line-height: mixins.fs(25px);
+        padding: 12px 18px;
     }
 }
 
@@ -448,6 +398,7 @@
     justify-content: center;
     align-items: center;
     gap: 16px;
+    padding-top: 8px;
     width: 100%;
 
     @media (min-width: breakpoints.$desktop) {
@@ -455,32 +406,32 @@
     }
 }
 
-.confirmButton {
+.startButton {
     flex: 1;
-    max-width: 154px;
-    height: 54px;
+    max-width: 180px;
+    min-height: 54px;
     font-size: mixins.fs(18px);
     font-weight: 600;
-    padding: 0 16px;
+    padding: 0 20px;
     display: flex;
     align-items: center;
     justify-content: center;
 
     @media (min-width: breakpoints.$desktop) {
-        max-width: 200px;
-        height: 76px;
-        font-size: mixins.fs(24px);
-        padding: 0 24px;
+        max-width: 220px;
+        min-height: 64px;
+        font-size: mixins.fs(22px);
+        padding: 0 28px;
     }
 }
 
 .backButton {
     flex: 1;
-    max-width: 154px;
-    height: 54px;
+    max-width: 180px;
+    min-height: 54px;
     font-size: mixins.fs(18px);
     font-weight: 600;
-    padding: 0 16px;
+    padding: 0 20px;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -493,9 +444,151 @@
     }
 
     @media (min-width: breakpoints.$desktop) {
-        max-width: 200px;
-        height: 76px;
-        font-size: mixins.fs(24px);
-        padding: 0 24px;
+        max-width: 220px;
+        min-height: 64px;
+        font-size: mixins.fs(22px);
+        padding: 0 28px;
     }
+}
+
+.noticeModalOverlay {
+    position: fixed;
+    inset: 0;
+    z-index: 1100;
+    background: rgba(0, 0, 0, 0.55);
+    backdrop-filter: blur(2px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    box-sizing: border-box;
+}
+
+.noticeModalCard {
+    width: 100%;
+    max-width: 680px;
+    max-height: 90dvh;
+    overflow-y: auto;
+    background-color: colors.$white;
+    color: colors.$almost-black;
+    border: 1px solid colors.$grey2;
+    border-radius: 16px;
+    padding: 20px;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.28);
+
+    &:focus {
+        outline: none;
+    }
+
+    @media (min-width: breakpoints.$desktop) {
+        padding: 28px;
+        gap: 20px;
+    }
+}
+
+.noticeModalHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.noticeModalTitle {
+    margin: 0;
+    font-family: fonts.$merriweather, serif;
+    font-size: mixins.fs(22px);
+    line-height: 1.3;
+    font-weight: 400;
+    color: colors.$violet;
+
+    @media (min-width: breakpoints.$desktop) {
+        font-size: mixins.fs(26px);
+    }
+}
+
+.noticeModalCloseIcon {
+    min-width: 40px;
+    min-height: 40px;
+    border-radius: 999px;
+    border: 1.5px solid colors.$grey2;
+    background-color: colors.$white;
+    color: colors.$almost-black;
+    font-size: mixins.fs(22px);
+    line-height: 1;
+    cursor: pointer;
+
+    &:hover {
+        background-color: colors.$grey4;
+        border-color: colors.$violet;
+    }
+
+    &:focus-visible {
+        outline: 2px solid colors.$violet;
+        outline-offset: 2px;
+    }
+}
+
+.noticeModalList {
+    margin: 0;
+    padding-left: 1.25em;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.noticeModalItem {
+    font-family: fonts.$source-sans-3, sans-serif;
+    font-size: mixins.fs(15px);
+    line-height: mixins.fs(23px);
+    color: colors.$almost-black;
+
+    @media (min-width: breakpoints.$desktop) {
+        font-size: mixins.fs(17px);
+        line-height: mixins.fs(26px);
+    }
+}
+
+.noticeModalFooter {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 12px;
+    padding-top: 4px;
+}
+
+.noticePrintButton {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding: 8px 18px;
+    border-radius: 999px;
+    border: 1.5px solid colors.$almost-black;
+    background-color: colors.$white;
+    color: colors.$almost-black;
+    font-family: fonts.$source-sans-3, sans-serif;
+    font-size: mixins.fs(15px);
+    font-weight: 600;
+    cursor: pointer;
+
+    &:hover {
+        background-color: colors.$grey4;
+    }
+
+    &:focus-visible {
+        outline: 2px solid colors.$violet;
+        outline-offset: 2px;
+    }
+}
+
+.noticeCloseButton {
+    min-height: 44px;
+    padding: 8px 22px;
+    font-size: mixins.fs(15px);
+    font-weight: 600;
 }

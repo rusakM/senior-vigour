@@ -1,4 +1,4 @@
-export const GDPR_CONTACT_EMAIL = 'gdpr@seniorvigour.eu';
+export const GDPR_CONTACT_EMAIL = 'gdpr@seniorvigour-platform.eu';
 
 export const LegalDocumentTypeEnum = {
     PRIVACY_POLICY: 'PRIVACY_POLICY',

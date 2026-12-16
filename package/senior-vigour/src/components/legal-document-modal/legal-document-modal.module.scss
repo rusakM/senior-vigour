@@ -270,6 +270,32 @@
     }
 }
 
+.printBtn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 40px;
+    padding: 8px 14px;
+    border-radius: 999px;
+    border: 1.5px solid colors.$violet;
+    background-color: colors.$white;
+    color: colors.$violet;
+    font-family: fonts.$source-sans-3, sans-serif;
+    font-size: mixins.fs(14px);
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease;
+
+    &:hover {
+        background-color: colors.$grey4;
+    }
+
+    &:focus-visible {
+        outline: 2px solid colors.$violet;
+        outline-offset: 2px;
+    }
+}
+
 .openTabLink {
     display: inline-flex;
     align-items: center;
